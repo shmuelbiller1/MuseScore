@@ -22,8 +22,12 @@
 
 #include <gtest/gtest.h>
 
+#include "engraving/dom/chordrest.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/masterscore.h"
+#include "engraving/dom/segment.h"
+#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/transaction/undostack.h"
 
 #include "engraving/compat/scoreaccess.h"
 #include "utils/scorerw.h"
@@ -111,4 +115,47 @@ TEST_F(Engraving_DynamicTests, test1)
     EXPECT_EQ(d->centerOnNotehead(), true);
 
     delete d;
+}
+
+TEST_F(Engraving_DynamicTests, ReplacingDynamicPreservesAuthoredVelocityAndUndo)
+{
+    MasterScore* score = ScoreRW::readScore(u"test.mscx");
+    ASSERT_TRUE(score);
+    ChordRest* chordRest = score->firstSegment(SegmentType::ChordRest)->nextChordRest(0);
+    ASSERT_TRUE(chordRest);
+
+    auto* existing = new Dynamic(score->dummy());
+    existing->setDynamicType(u"f");
+    EditData ed;
+    ed.dropElement = existing;
+    chordRest->drop(score->transactionManager()->currentOrDummyTransaction(), ed);
+    ASSERT_EQ(existing->dynamicType(), DynamicType::F);
+
+    score->startCmd(TranslatableString::untranslatable("Replace dynamic"));
+    auto* neutral = new Dynamic(score->dummy());
+    neutral->setDynamicType(u"norm.");
+    neutral->setVelocity(80);
+    ed.dropElement = neutral;
+    EXPECT_EQ(existing->drop(score->transactionManager()->currentOrDummyTransaction(), ed), existing);
+    score->endCmd();
+    EXPECT_EQ(existing->dynamicType(), DynamicType::OTHER);
+    EXPECT_EQ(existing->plainText(), u"norm.");
+    EXPECT_EQ(existing->velocity(), 80);
+
+    score->undoStack()->undo(&ed);
+    EXPECT_EQ(existing->dynamicType(), DynamicType::F);
+    EXPECT_EQ(existing->velocity(), 96);
+    score->undoStack()->redo();
+    EXPECT_EQ(existing->dynamicType(), DynamicType::OTHER);
+    EXPECT_EQ(existing->velocity(), 80);
+
+    score->startCmd(TranslatableString::untranslatable("Replace dynamic with default"));
+    auto* piano = new Dynamic(score->dummy());
+    piano->setDynamicType(u"p");
+    ed.dropElement = piano;
+    existing->drop(score->transactionManager()->currentOrDummyTransaction(), ed);
+    score->endCmd();
+    EXPECT_EQ(existing->dynamicType(), DynamicType::P);
+    EXPECT_EQ(existing->velocity(), 49); // no leftover override from norm.
+    delete score;
 }
