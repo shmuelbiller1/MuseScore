@@ -41,6 +41,7 @@
 #include "voicestudioclip.h"
 #include "voicestudiodsp.h"
 #include "voicestudiodynamics.h"
+#include "voicestudiotempo.h"
 #include "voicestudiomp3.h"
 
 #include <QFile>
@@ -565,6 +566,7 @@ QVariantMap NotationPaintView::selectedVoiceClip() const
     result.insert("track", track);
     result.insert("noteIndex", noteIndex);
     result.insert("writtenPitch", note->pitch());
+    result.insert("tempoBpm", notation()->elements()->msScore()->tempoTimeline(false).tempo(tick).toBPM().val);
     result.insert("outputPitch", note->pitch());
     result.insert("scoreOffsetTicks", 0);
     result.insert("stretchPercent", 100);
@@ -1582,6 +1584,12 @@ QString NotationPaintView::voiceStudioNoteProgression(const QVariantList& staves
                      .arg(staff + 1).arg(notes.join(QStringLiteral("  |  "))));
     }
     return lines.join(QStringLiteral("\n\n"));
+}
+
+QString NotationPaintView::voiceStudioTempoChanges() const
+{
+    return voice::tempoChangeReport(notation() && notation()->elements()
+                                    ? notation()->elements()->msScore() : nullptr);
 }
 
 QString NotationPaintView::saveVoiceStudioArrangement(const QVariantList& staves, int transpose, bool followDynamics)

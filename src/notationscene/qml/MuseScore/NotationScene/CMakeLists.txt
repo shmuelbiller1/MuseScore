@@ -76,6 +76,7 @@ qt_add_qml_module(notationscene_qml
         notationpaintview.h
         voicestudiorange.h
         voicestudiodynamics.h
+        voicestudiotempo.h
         voicestudiomp3.h
         notationruler.cpp
         notationruler.h

@@ -18,11 +18,12 @@
 #include "engraving/dom/measure.h"
 #include "engraving/tests/utils/scorerw.h"
 #include "../voicestudiodynamics.h"
+#include "../voicestudiotempo.h"
 
 using namespace mu::engraving;
 using namespace mu::notation::voice;
 
-TEST(VoiceStudioDynamics, WrittenPianoForteAndMezzoFortePersistUntilReplaced)
+TEST(VoiceStudioDynamics, WrittenPianoForteAndNeutralResetPersistUntilReplaced)
 {
     MasterScore* score = ScoreRW::readScore(String(u"data/voice_dynamics.mscx"));
     ASSERT_TRUE(score);
@@ -32,14 +33,36 @@ TEST(VoiceStudioDynamics, WrittenPianoForteAndMezzoFortePersistUntilReplaced)
     ASSERT_TRUE(second);
 
     const auto dynamics = collectWrittenDynamics(score);
+    bool foundReset = false;
+    for (const Segment* segment = second->first(); segment; segment = segment->next()) {
+        for (const EngravingItem* item : segment->annotations()) {
+            if (item->isDynamic()) {
+                const Dynamic* dynamic = toDynamic(item);
+                foundReset = dynamic->dynamicType() == DynamicType::OTHER
+                             && dynamic->plainText() == u"norm." && dynamic->velocity() == 80;
+            }
+        }
+    }
+    EXPECT_TRUE(foundReset);
     const int tick = first->tick().ticks();
     const int next = second->tick().ticks();
     EXPECT_LT(writtenGainAt(dynamics, 0, tick), 1.0f); // pp
     EXPECT_FLOAT_EQ(writtenGainAt(dynamics, 0, tick), writtenGainAt(dynamics, 0, tick + 480));
     EXPECT_GT(writtenGainAt(dynamics, 0, tick + 960), 1.0f); // f
     EXPECT_FLOAT_EQ(writtenGainAt(dynamics, 0, tick + 960), writtenGainAt(dynamics, 0, next - 1));
-    EXPECT_FLOAT_EQ(writtenGainAt(dynamics, 0, next), 1.0f); // mf restores reference level
+    EXPECT_FLOAT_EQ(writtenGainAt(dynamics, 0, next), 1.0f); // norm. restores reference level
     EXPECT_FLOAT_EQ(writtenGainAt(dynamics, 1, next), 1.0f); // other staves are independent
+    delete score;
+}
+
+TEST(VoiceStudioDynamics, TempoReportUsesPlaybackBpmRatherThanGuessingFromWords)
+{
+    MasterScore* score = ScoreRW::readScore(String(u"data/voice_dynamics.mscx"));
+    ASSERT_TRUE(score);
+    const QString report = tempoChangeReport(score);
+    EXPECT_TRUE(report.contains(QStringLiteral("Allegro = 120 — 120.0 BPM"))) << report.toStdString();
+    EXPECT_TRUE(report.contains(QStringLiteral("Andante = 90 — 90.0 BPM"))) << report.toStdString();
+    EXPECT_TRUE(report.contains(QStringLiteral("Measure 2"))) << report.toStdString();
     delete score;
 }
 

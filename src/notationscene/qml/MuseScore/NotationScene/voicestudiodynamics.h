@@ -72,7 +72,17 @@ inline StaffDynamics collectWrittenDynamics(const engraving::Score* score)
                     continue;
                 }
                 const auto* dynamic = engraving::toDynamic(item);
-                if (!dynamic->playDynamic() || !sustainedDynamic(dynamic->dynamicType())) {
+                if (!dynamic->playDynamic()) {
+                    continue;
+                }
+                // A custom word only has a level when its author explicitly
+                // chooses a velocity. This includes the palette's "norm."
+                // reset (80); standalone expressive text stays non-numeric.
+                if (dynamic->dynamicType() == engraving::DynamicType::OTHER) {
+                    if (dynamic->velocity() < 1) {
+                        continue;
+                    }
+                } else if (!sustainedDynamic(dynamic->dynamicType())) {
                     continue;
                 }
                 result[int(item->staffIdx())][segment->tick().ticks()] = gainForVelocity(dynamic->velocity());

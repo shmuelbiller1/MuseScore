@@ -270,18 +270,33 @@ PalettePtr PaletteCreator::newDynamicsPalette(bool defaultPalette)
         sp->appendElement(dynamic, TConv::userName(dynamic->dynamicType()));
     }
 
-    // A forceful *character* is not necessarily forte or a single-note sfz.
-    // This custom dynamic remains visual until the musician sets a velocity.
-    static const char* contextualDynamics[] = {
-        QT_TRANSLATE_NOOP("palette", "Con forza"),
-        QT_TRANSLATE_NOOP("palette", "Molto forte"),
-        QT_TRANSLATE_NOOP("palette", "Molto piano"),
-        QT_TRANSLATE_NOOP("palette", "Poco forte"),
+    // A neutral written point is distinct from mf: return to the reference
+    // loudness after p or f, then allow a new dynamic later on the same staff.
+    auto normal = makeElement<Dynamic>(paletteScore());
+    normal->setDynamicType(u"norm.");
+    normal->setVelocity(80);
+    sp->appendElement(normal, QT_TRANSLATE_NOOP("palette", "Normal loudness (reset)"), 1.3);
+
+    // Modifiers belong to the word they qualify, rather than acting as
+    // independent commands. These are editable starting velocities, not
+    // universal interpretations of the Italian words.
+    struct QualifiedDynamic {
+        const char* text;
+        int velocity;
     };
-    for (const char* text : contextualDynamics) {
+    static const QualifiedDynamic contextualDynamics[] = {
+        { QT_TRANSLATE_NOOP("palette", "Con forza"), -1 },
+        { QT_TRANSLATE_NOOP("palette", "Molto forte"), 112 },
+        { QT_TRANSLATE_NOOP("palette", "Molto piano"), 33 },
+        { QT_TRANSLATE_NOOP("palette", "Poco forte"), 88 },
+    };
+    for (const QualifiedDynamic& pattern : contextualDynamics) {
         auto item = makeElement<Dynamic>(paletteScore());
-        item->setDynamicType(String::fromUtf8(text));
-        sp->appendElement(item, text, 1.3);
+        item->setDynamicType(String::fromUtf8(pattern.text));
+        if (pattern.velocity > 0) {
+            item->setVelocity(pattern.velocity);
+        }
+        sp->appendElement(item, pattern.text, 1.3);
     }
 
     static const std::vector<HairpinType> hairpins {

@@ -90,6 +90,10 @@
             <sigN>4</sigN>
             <sigD>4</sigD>
             </TimeSig>
+          <Tempo>
+            <tempo>2</tempo>
+            <text>Allegro = 120</text>
+            </Tempo>
           <Dynamic>
             <subtype>pp</subtype>
             <velocity>33</velocity>
@@ -162,8 +166,14 @@
                 </location>
               </prev>
             </Spanner>
+          <Tempo>
+            <tempo>1.5</tempo>
+            <text>Andante = 90</text>
+            </Tempo>
           <Dynamic>
-            <subtype>mf</subtype>
+            <subtype>other-dynamics</subtype>
+            <velocity>80</velocity>
+            <text>norm.</text>
             </Dynamic>
           <Rest>
             <durationType>measure</durationType>

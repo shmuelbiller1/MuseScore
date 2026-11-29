@@ -80,6 +80,7 @@ public:
                                                bool mp3);
     Q_INVOKABLE QString exportSelectedVoicePreview(const QUrl& destination, bool processed, int transpose);
     Q_INVOKABLE QString voiceStudioNoteProgression(const QVariantList& staves, int transpose) const;
+    Q_INVOKABLE QString voiceStudioTempoChanges() const;
     Q_INVOKABLE QVariantMap voiceStudioArrangement() const;
     Q_INVOKABLE QString saveVoiceStudioArrangement(const QVariantList& staves, int transpose, bool followDynamics);
 

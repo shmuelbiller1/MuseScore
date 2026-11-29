@@ -210,7 +210,7 @@ FocusScope {
                 CheckBox {
                     id: followWrittenDynamics
                     text: qsTrc("notationscene", "Follow written p / mf / f in choir export")
-                    ToolTip.text: qsTrc("notationscene", "Optional: each staff's written dynamic applies from its note until the next dynamic; mf returns to the reference level. Crescendo hairpins are not included.")
+                    ToolTip.text: qsTrc("notationscene", "Optional: each staff's written dynamic applies until the next one. Add norm. from Palettes → Dynamics to return to ordinary loudness. Crescendo hairpins are not included.")
                     ToolTip.visible: hovered
                 }
                 Button {
@@ -218,12 +218,24 @@ FocusScope {
                     onClicked: voiceStudioError.text = notationView.saveVoiceStudioArrangement(
                                root.includedVoiceStaves(), arrangementShift.value, followWrittenDynamics.checked)
                 }
+                Label {
+                    visible: root.selectedVoiceClip.tempoBpm !== undefined
+                    text: qsTrc("notationscene", "Selected note tempo: %1 BPM (quarter-note)")
+                          .arg(Number(root.selectedVoiceClip.tempoBpm ?? 0).toFixed(1))
+                }
                 Button {
                     text: qsTrc("notationscene", "Written/output note progression")
                     onClicked: {
                         progressionText.text = notationView.voiceStudioNoteProgression(
                                                root.includedVoiceStaves(), arrangementShift.value)
                         progressionDialog.open()
+                    }
+                }
+                Button {
+                    text: qsTrc("notationscene", "Show tempo changes and BPM…")
+                    onClicked: {
+                        tempoReportText.text = notationView.voiceStudioTempoChanges()
+                        tempoReportDialog.open()
                     }
                 }
                 Button {
@@ -266,7 +278,7 @@ FocusScope {
             Layout.leftMargin: 12
             Layout.rightMargin: 12
             wrapMode: Text.WordWrap
-            text: qsTrc("notationscene", "Select exact notes with the buttons below or switch on drag-select, press on a note/rest, drag toward the last note (hold at an edge to scroll across pages), and release. Copy the selection, click the destination note/rest, then Ctrl+V. The copied notation can be edited separately; audio tags are not copied. A red outline marks a note that cannot render. To change choir loudness, select a note and apply p, mf or f from Palettes → Dynamics; add mf later to return to the reference level, then enable Follow written dynamics before export.")
+            text: qsTrc("notationscene", "Select exact notes with the buttons below or switch on drag-select, press on a note/rest, drag toward the last note (hold at an edge to scroll across pages), and release. Copy the selection, click the destination note/rest, then Ctrl+V. The copied notation can be edited separately; audio tags are not copied. A red outline marks a note that cannot render. To change choir loudness, select a note and apply p or f from Palettes → Dynamics; use norm. later to restore ordinary loudness, then enable Follow written dynamics before export. Molto/poco qualify the instruction they accompany; con moto has no fixed BPM. Use Show tempo changes and BPM to inspect what the score actually plays.")
         }
 
         ScrollView {
@@ -383,6 +395,20 @@ FocusScope {
                 clipOffset.value = root.selectedVoiceClip.scoreOffsetTicks ?? 0
                 clipStretch.value = root.selectedVoiceClip.stretchPercent ?? 100
                 clipPitch.value = root.selectedVoiceClip.outputPitch ?? 60
+            }
+        }
+
+        Dialog {
+            id: tempoReportDialog
+            title: qsTrc("notationscene", "Effective tempo by measure (BPM)")
+            modal: true
+            width: Math.min(root.width - 40, 780)
+            height: Math.min(root.height - 40, 460)
+            anchors.centerIn: Overlay.overlay
+            standardButtons: Dialog.Ok
+            ScrollView {
+                anchors.fill: parent
+                TextArea { id: tempoReportText; readOnly: true; wrapMode: TextEdit.Wrap }
             }
         }
 
