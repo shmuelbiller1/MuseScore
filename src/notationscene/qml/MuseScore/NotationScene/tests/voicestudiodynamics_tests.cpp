@@ -55,6 +55,39 @@ TEST(VoiceStudioDynamics, WrittenPianoForteAndNeutralResetPersistUntilReplaced)
     delete score;
 }
 
+TEST(VoiceStudioDynamics, SkippedFirstEndingDoesNotChangeSecondEndingLoudness)
+{
+    MasterScore* score = ScoreRW::readScore(String(u"data/voice_dynamics_voltas.mscx"));
+    ASSERT_TRUE(score);
+    const Measure* first = score->firstMeasure();
+    ASSERT_TRUE(first);
+    const Measure* firstEnding = first->nextMeasure();
+    ASSERT_TRUE(firstEnding);
+    const Measure* secondEnding = firstEnding->nextMeasure();
+    ASSERT_TRUE(secondEnding);
+
+    const auto& passages = score->repeatList(true);
+    const auto dynamics = collectPlaybackDynamics(score, passages);
+    const int secondEndingTick = secondEnding->tick().ticks();
+    int playbackTick = -1;
+    int firstMeasurePlays = 0;
+    for (const RepeatSegment* passage : passages) {
+        for (const Measure* measure : passage->measureList()) {
+            if (measure == first) {
+                ++firstMeasurePlays;
+            }
+            if (measure == secondEnding) {
+                playbackTick = passage->utick + secondEndingTick - passage->tick;
+            }
+        }
+    }
+    ASSERT_EQ(firstMeasurePlays, 2);
+    ASSERT_GE(playbackTick, 0);
+    EXPECT_GT(writtenGainAt(collectWrittenDynamics(score), 0, secondEndingTick), 1.0f);
+    EXPECT_LT(writtenGainAt(dynamics, 0, playbackTick), 1.0f);
+    delete score;
+}
+
 TEST(VoiceStudioDynamics, TempoReportUsesPlaybackBpmRatherThanGuessingFromWords)
 {
     MasterScore* score = ScoreRW::readScore(String(u"data/voice_dynamics.mscx"));

@@ -318,6 +318,12 @@ EngravingItem* Dynamic::drop(Transaction& tx, EditData& ed)
 
     if (item->isDynamic()) {
         Dynamic* dynamic = toDynamic(item);
+        // A palette dynamic can carry an authored level (e.g. "norm." at
+        // velocity 80). Preserve the raw override, not velocity(), which
+        // resolves the default level of ordinary p/f markings.
+        if (m_velocity != dynamic->m_velocity) {
+            undoChangeProperty(Pid::VELOCITY, dynamic->m_velocity);
+        }
         undoChangeProperty(Pid::DYNAMIC_TYPE, dynamic->dynamicType());
         undoChangeProperty(Pid::TEXT, dynamic->xmlText());
         delete dynamic;

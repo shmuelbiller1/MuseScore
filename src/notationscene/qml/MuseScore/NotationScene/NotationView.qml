@@ -210,7 +210,7 @@ FocusScope {
                 CheckBox {
                     id: followWrittenDynamics
                     text: qsTrc("notationscene", "Follow written p / mf / f in choir export")
-                    ToolTip.text: qsTrc("notationscene", "Optional: each staff's written dynamic applies until the next one. Add norm. from Palettes → Dynamics to return to ordinary loudness. Crescendo hairpins are not included.")
+                    ToolTip.text: qsTrc("notationscene", "Optional: each staff’s written dynamic applies until the next one. Add norm. from Palettes → Dynamics to return to ordinary loudness. Crescendo hairpins are not included.")
                     ToolTip.visible: hovered
                 }
                 Button {

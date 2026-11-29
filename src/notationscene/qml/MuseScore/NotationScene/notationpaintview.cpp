@@ -1235,7 +1235,7 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
         return QStringLiteral("Tag a voiced source slice on at least one written note first.");
     }
     const auto& timeline = score->tempoTimeline(true);
-    const voice::StaffDynamics dynamics = followDynamics ? voice::collectWrittenDynamics(score) : voice::StaffDynamics();
+    const voice::StaffDynamics dynamics = followDynamics ? voice::collectPlaybackDynamics(score, passages) : voice::StaffDynamics();
     const int maxFrames = 240 * m_processingRate;
     std::vector<float> mix;
     std::map<std::pair<int, int>, voice::SourcePlan> preparedSlices;
@@ -1326,7 +1326,7 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
                             const float warmth = role == "B" ? 0.8f : role == "A" ? 0.6f : role == "T" ? 0.5f : 0.3f;
                             const float brightness = role == "S" ? 0.75f : role == "T" ? 0.5f : 0.3f;
                             float low = 0;
-                            const float gain = 0.7f * voice::writtenGainAt(dynamics, staff, tick)
+                            const float gain = 0.7f * voice::writtenGainAt(dynamics, staff, playbackTick)
                                                / std::sqrt(float(staves.size()));
                             for (int i = 0; i < frames; ++i) {
                                 low += 0.15f * (voiced[i] - low);
