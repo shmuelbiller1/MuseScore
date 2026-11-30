@@ -59,6 +59,8 @@ public:
     bool voiceStudioMp3Available() const;
     int voiceStudioAudioLengthMs() const;
     int voiceStudioStaffCount() const;
+    Q_INVOKABLE QVariantList voiceStudioSuggestedStaves() const;
+    Q_INVOKABLE QString voiceStudioStaffName(int staffNumber) const;
     Q_INVOKABLE int voiceStudioMeasureCount() const;
     Q_INVOKABLE QVariantMap voiceStudioSelectedMeasure(bool useEnd) const;
     Q_INVOKABLE QString selectVoiceStudioRange(int staffNumber, int firstMeasure, int lastMeasure);

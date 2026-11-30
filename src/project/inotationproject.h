@@ -92,6 +92,9 @@ public:
     // Defaults keep other project implementations source-compatible.
     virtual QByteArray voiceStudioSession() const { return {}; }
     virtual QByteArray voiceStudioSource() const { return {}; }
+    // Unlike needSaveChanged, this fires even when a project was already dirty
+    // before its Voice Studio session was initialized or its source changed.
+    virtual muse::async::Notification voiceStudioDataChanged() const { return {}; }
     virtual bool setVoiceStudioData(const QByteArray&, const QByteArray&) { return false; }
 };
 

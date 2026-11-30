@@ -116,6 +116,7 @@ public:
     IProjectAudioSettingsPtr audioSettings() const override;
     QByteArray voiceStudioSession() const override;
     QByteArray voiceStudioSource() const override;
+    muse::async::Notification voiceStudioDataChanged() const override;
     bool setVoiceStudioData(const QByteArray& session, const QByteArray& source) override;
 
 private:
@@ -163,5 +164,6 @@ private:
     bool m_hasNonUndoStackChanges = false;
     QByteArray m_voiceStudioSession;
     QByteArray m_voiceStudioSource;
+    muse::async::Notification m_voiceStudioDataChanged;
 };
 }

@@ -1305,6 +1305,11 @@ QByteArray NotationProject::voiceStudioSource() const
     return m_voiceStudioSource;
 }
 
+muse::async::Notification NotationProject::voiceStudioDataChanged() const
+{
+    return m_voiceStudioDataChanged;
+}
+
 bool NotationProject::setVoiceStudioData(const QByteArray& session, const QByteArray& source)
 {
     // No network assets or references to files outside the score container.
@@ -1323,5 +1328,6 @@ bool NotationProject::setVoiceStudioData(const QByteArray& session, const QByteA
     m_voiceStudioSource = source;
     m_hasNonUndoStackChanges = true;
     markAsUnsaved();
+    m_voiceStudioDataChanged.notify();
     return true;
 }

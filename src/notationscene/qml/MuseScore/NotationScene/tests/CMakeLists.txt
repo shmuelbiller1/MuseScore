@@ -31,6 +31,7 @@ set(MODULE_TEST_SRC
     ${CMAKE_CURRENT_LIST_DIR}/voicestudiodsp_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/voicestudiodynamics_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/voicestudiorange_tests.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/voicestudiostaffmap_tests.cpp
 )
 
 set(MODULE_TEST_LINK

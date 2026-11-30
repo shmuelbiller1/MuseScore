@@ -36,11 +36,13 @@
 #include "engraving/dom/chord.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/score.h"
+#include "engraving/dom/staff.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/tempotimeline.h"
 #include "voicestudioclip.h"
 #include "voicestudiodsp.h"
 #include "voicestudiodynamics.h"
+#include "voicestudiostaffmap.h"
 #include "voicestudiotempo.h"
 #include "voicestudiomp3.h"
 
@@ -144,7 +146,7 @@ void NotationPaintView::onLoadNotation(INotationPtr notation)
     AbstractNotationPaintView::onLoadNotation(notation);
     m_voiceStudioProject = studioProjectSession()->project();
     if (m_voiceStudioProject) {
-        m_voiceStudioProject->needSaveChanged().onNotify(this, [this]() { refreshVoiceStudio(); });
+        m_voiceStudioProject->voiceStudioDataChanged().onNotify(this, [this]() { refreshVoiceStudio(); });
     }
     refreshVoiceStudio();
     notation->interaction()->selectionChanged().onNotify(this, [this]() { emit voiceStudioSelectionChanged(); });
@@ -161,7 +163,7 @@ void NotationPaintView::onUnloadNotation(INotationPtr notation)
 
     notation->viewState()->matrixChanged().disconnect(this);
     if (m_voiceStudioProject) {
-        m_voiceStudioProject->needSaveChanged().disconnect(this);
+        m_voiceStudioProject->voiceStudioDataChanged().disconnect(this);
         m_voiceStudioProject.reset();
     }
     m_voiceStudioCopy = false;
@@ -225,6 +227,29 @@ int NotationPaintView::voiceStudioAudioLengthMs() const
 int NotationPaintView::voiceStudioStaffCount() const
 {
     return notation() && notation()->elements()->msScore() ? int(notation()->elements()->msScore()->nstaves()) : 0;
+}
+
+QVariantList NotationPaintView::voiceStudioSuggestedStaves() const
+{
+    if (!notation() || !notation()->elements()->msScore()) {
+        return {};
+    }
+    const engraving::Score* score = notation()->elements()->msScore();
+    QStringList names;
+    for (size_t index = 0; index < score->nstaves(); ++index) {
+        const engraving::Staff* staff = score->staff(index);
+        names.append(staff ? staff->partName().toQString() : QString());
+    }
+    return voice::suggestChoirStaves(names);
+}
+
+QString NotationPaintView::voiceStudioStaffName(int staffNumber) const
+{
+    if (!notation() || !notation()->elements()->msScore() || staffNumber < 1) {
+        return {};
+    }
+    const engraving::Staff* staff = notation()->elements()->msScore()->staff(size_t(staffNumber - 1));
+    return staff ? staff->partName().toQString() : QString();
 }
 
 int NotationPaintView::voiceStudioMeasureCount() const
