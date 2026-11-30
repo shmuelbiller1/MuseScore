@@ -47,7 +47,7 @@ class NotationPaintView : public AbstractNotationPaintView
     Q_PROPERTY(bool voiceStudioHasAudio READ voiceStudioHasAudio NOTIFY voiceStudioChanged)
     Q_PROPERTY(bool voiceStudioMp3Available READ voiceStudioMp3Available CONSTANT)
     Q_PROPERTY(int voiceStudioAudioLengthMs READ voiceStudioAudioLengthMs NOTIFY voiceStudioChanged)
-    Q_PROPERTY(int voiceStudioStaffCount READ voiceStudioStaffCount NOTIFY voiceStudioChanged)
+    Q_PROPERTY(int voiceStudioStaffCount READ voiceStudioStaffCount NOTIFY voiceStudioStaffCountChanged)
     Q_PROPERTY(bool voiceRecording READ voiceRecording NOTIFY voiceRecordingChanged)
     Q_PROPERTY(bool voiceRangeDragMode READ voiceRangeDragMode NOTIFY voiceRangeDragModeChanged)
 
@@ -94,6 +94,7 @@ public:
 
 signals:
     void scoreTempoChanged();
+    void voiceStudioStaffCountChanged();
     void voiceStudioChanged();
     void voiceStudioSelectionChanged();
     void voiceRecordingChanged();

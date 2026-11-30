@@ -155,8 +155,12 @@ void NotationPaintView::onLoadNotation(INotationPtr notation)
         emit voiceStudioSelectionChanged();
         emit scoreTempoChanged();
     });
-    notation->undoStack()->stackChanged().onNotify(this, [this]() { emit scoreTempoChanged(); });
+    notation->undoStack()->stackChanged().onNotify(this, [this]() {
+        emit scoreTempoChanged();
+        emit voiceStudioStaffCountChanged(); // Structural edits and undo/redo may change staff count.
+    });
     emit scoreTempoChanged();
+    emit voiceStudioStaffCountChanged();
 }
 
 void NotationPaintView::onUnloadNotation(INotationPtr notation)
@@ -180,6 +184,7 @@ void NotationPaintView::onUnloadNotation(INotationPtr notation)
     m_voiceSliceValid.clear();
     emit voiceStudioChanged();
     emit scoreTempoChanged();
+    emit voiceStudioStaffCountChanged();
 }
 
 void NotationPaintView::initZoomAndPosition()
@@ -1361,6 +1366,14 @@ QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, in
                         const int tick = chord->tick().ticks();
                         for (size_t noteIndex = 0; noteIndex < chord->notes().size(); ++noteIndex) {
                             const auto* note = chord->notes()[noteIndex];
+                            const QJsonObject clip = generated ? QJsonObject() : voice::clipForWrittenNote(clips, tick, track,
+                                                                                                           int(noteIndex));
+                            const int offset = generated ? 0 : clip.value("scoreOffsetTicks").toInt();
+                            const int playbackTick = passage->utick + tick - passage->tick;
+                            const double startSeconds = timeline.utick2utime(playbackTick + offset);
+                            if (limitSeconds > 0 && std::isfinite(startSeconds) && startSeconds >= limitSeconds) {
+                                continue; // Notes beyond the audition cannot invalidate its opening passage.
+                            }
                             if (note->tieBack()) {
                                 const auto* first = note->tieBack()->startNote();
                                 if (first && first->chord()->tick().ticks() < passage->tick) {
@@ -1368,27 +1381,19 @@ QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, in
                                 }
                                 continue;
                             }
-                            const QJsonObject clip = generated ? QJsonObject() : voice::clipForWrittenNote(clips, tick, track,
-                                                                                                           int(noteIndex));
                             const int begin = int(qint64(clip.value("sourceStartMs").toInt()) * rate / 1000);
                             const int end = int(qint64(clip.value("sourceEndMs").toInt()) * rate / 1000);
-                            const int offset = generated ? 0 : clip.value("scoreOffsetTicks").toInt();
                             const double stretch = generated ? 1.0 : clip.value("stretch").toDouble(1);
-                            // Generated vowels NEVER transpose the score or use a clip's pitch override.
-                            const int target = generated ? note->pitch() : clip.value("outputPitch").toInt(note->pitch()) + transpose;
+                            // Playback pitch includes written ottava/capo offsets; no clip override or new transposition.
+                            const int target = generated ? note->ppitch() : clip.value("outputPitch").toInt(note->pitch()) + transpose;
                             const double hz = 440.0 * std::pow(2.0, (target - 69) / 12.0);
                             if ((!generated && (begin < 0 || end > int(m_voiceSamples.size()) || end - begin < rate * 0.075
                                                 || offset < -9600 || offset > 9600 || stretch < 0.4 || stretch > 2.5))
                                 || target < 0 || target > 127 || (generated && (hz < 30 || hz > 1400))) {
                                 return QStringLiteral("A note has an invalid source slice, offset, duration, or unsupported sounding pitch.");
                             }
-                            const int playbackTick = passage->utick + tick - passage->tick;
                             if (voice::clipStartsBeforePlayback(playbackTick, offset)) {
                                 return QStringLiteral("A clip begins before the score starts; reduce its negative offset.");
-                            }
-                            const double startSeconds = timeline.utick2utime(playbackTick + offset);
-                            if (limitSeconds > 0 && std::isfinite(startSeconds) && startSeconds >= limitSeconds) {
-                                continue; // Long scores may still preview their opening passage.
                             }
                             int endTick = tick + chord->actualTicks().ticks();
                             const engraving::Note* tied = note;
