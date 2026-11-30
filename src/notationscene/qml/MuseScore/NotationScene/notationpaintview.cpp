@@ -290,8 +290,8 @@ QString NotationPaintView::setSelectedRelativeTempoPercent(int percent)
         return {};
     }
     notation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Set relative tempo"));
-    tempo->undoChangeProperty(engraving::Pid::TEMPO_CHANGE_FACTOR, double(percent) / 100,
-                              engraving::PropertyFlags::NOSTYLE);
+    item->undoChangeProperty(engraving::Pid::TEMPO_CHANGE_FACTOR, double(percent) / 100,
+                             engraving::PropertyFlags::NOSTYLE);
     notation()->undoStack()->commitChanges();
     emit scoreTempoChanged();
     return {};
