@@ -83,8 +83,10 @@ public:
     Q_INVOKABLE QVariantMap selectedVoiceClip() const;
     Q_INVOKABLE QString updateSelectedVoiceClip(int offsetTicks, int stretchPercent, int outputPitch);
     Q_INVOKABLE QString exportVoiceStudioAudio(const QUrl& destination, const QVariantList& staves, int transpose, bool followDynamics,
-                                               bool mp3);
+                                               bool mp3, bool generated = false);
     Q_INVOKABLE QString exportSelectedVoicePreview(const QUrl& destination, bool processed, int transpose);
+    Q_INVOKABLE QString auditionGeneratedChoir(const QVariantList& staves);
+    Q_INVOKABLE void stopGeneratedChoir();
     Q_INVOKABLE QString voiceStudioNoteProgression(const QVariantList& staves, int transpose) const;
     Q_INVOKABLE QString voiceStudioTempoChanges() const;
     Q_INVOKABLE QVariantMap voiceStudioArrangement() const;
@@ -112,6 +114,8 @@ private:
     void updateVoiceRangeDrag();
     void refreshVoiceStudio(const QByteArray& sourceOverride = {});
     std::vector<float> selectedVoiceSamples(bool processed, int transpose, QString& error) const;
+    QString renderVoiceStudioAudio(const QVariantList& staves, int transpose, bool followDynamics, bool generated, int limitSeconds,
+                                   std::vector<float>& output, int& outputRate);
     void closeVoicePlayback();
     void discardVoiceRecording();
 

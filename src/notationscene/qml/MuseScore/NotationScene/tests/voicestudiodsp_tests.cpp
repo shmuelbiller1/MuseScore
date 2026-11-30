@@ -19,8 +19,47 @@
 #include "../voicestudiodsp.h"
 #include "../voicestudioclip.h"
 #include "../voicestudiomp3.h"
+#include "../voicestudiovowel.h"
 
 using namespace mu::notation::voice;
+
+TEST(VoiceStudioDsp, NotationOnlyVowelsUseWrittenFundamentalWithDistinctRoleSpectra)
+{
+    const int rate = 24000;
+    for (double hz : { 110.0, 220.0, 440.0 }) {
+        const auto sopranoTable = vowelTable(VowelRole::Soprano, hz, rate);
+        const auto altoTable = vowelTable(VowelRole::Alto, hz, rate);
+        const auto tenorTable = vowelTable(VowelRole::Tenor, hz, rate);
+        const auto bassTable = vowelTable(VowelRole::Bass, hz, rate);
+        const auto soprano = synthesizeVowel(sopranoTable, hz, rate, rate / 2);
+        const auto alto = synthesizeVowel(altoTable, hz, rate, rate / 2);
+        const auto tenor = synthesizeVowel(tenorTable, hz, rate, rate / 2);
+        const auto bass = synthesizeVowel(bassTable, hz, rate, rate / 2);
+        ASSERT_EQ(soprano.size(), size_t(rate / 2));
+        ASSERT_EQ(bass.size(), soprano.size());
+        double difference = 0;
+        double altoDifference = 0;
+        double tenorDifference = 0;
+        double fundamental = 0;
+        double energy = 0;
+        for (int i = rate / 8; i < rate / 4; ++i) {
+            difference += std::abs(soprano[i] - bass[i]);
+            altoDifference += std::abs(soprano[i] - alto[i]);
+            tenorDifference += std::abs(tenor[i] - bass[i]);
+            fundamental += soprano[i] * std::sin(2 * 3.141592653589793 * hz * i / rate);
+            energy += soprano[i] * soprano[i];
+        }
+        EXPECT_GT(difference, 10); // Changing timbre at the SAME sounding note.
+        EXPECT_GT(altoDifference, 10);
+        EXPECT_GT(tenorDifference, 10);
+        EXPECT_GT(std::abs(fundamental), 0.1);
+        EXPECT_GT(energy, 0.1);
+        EXPECT_EQ(soprano.front(), 0);
+        EXPECT_EQ(soprano.back(), 0);
+    }
+    EXPECT_TRUE(synthesizeVowel({}, 220, rate, 100).empty());
+    EXPECT_TRUE(vowelTable(VowelRole::Bass, 30, rate) == std::vector<float>(2048, 0));
+}
 
 TEST(VoiceStudioDsp, PreservesRequestedPitchAndOutputDuration)
 {

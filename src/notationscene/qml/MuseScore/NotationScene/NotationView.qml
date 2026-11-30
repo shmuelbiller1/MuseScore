@@ -46,6 +46,18 @@ FocusScope {
     property var selectedVoiceClip: ({})
     property string mappingInitializedPath: ""
     property bool voiceToolsExpanded: false
+    property bool generatedMapExpanded: false
+
+    function generatedStaves() {
+        if (notationView.voiceStudioCopy) return includedVoiceStaves()
+        if (!generatedMapExpanded) return notationView.voiceStudioSuggestedStaves()
+        let result = []
+        if (genS.checked) result.push({name: "S", staff: genSStaff.value - 1})
+        if (genA.checked) result.push({name: "A", staff: genAStaff.value - 1})
+        if (genT.checked) result.push({name: "T", staff: genTStaff.value - 1})
+        if (genB.checked) result.push({name: "B", staff: genBStaff.value - 1})
+        return result
+    }
 
     function includedVoiceStaves() {
         let result = []
@@ -156,6 +168,84 @@ FocusScope {
                 color: "#b52d2d"
                 elide: Text.ElideRight
                 Layout.maximumWidth: 230
+            }
+        }
+
+        RowLayout {
+            visible: !notationView.publishMode && !notationView.readOnly
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
+            Button {
+                text: qsTrc("notationscene", "Hear wordless choir (first 12 seconds)")
+                onClicked: generatedChoirError.text = notationView.auditionGeneratedChoir(root.generatedStaves())
+            }
+            Button {
+                text: qsTrc("notationscene", "Stop choir preview")
+                onClicked: notationView.stopGeneratedChoir()
+            }
+            Button {
+                text: qsTrc("notationscene", "Export wordless SATB WAV (synthetic preview)…")
+                ToolTip.text: qsTrc("notationscene", "Uses written pitches and four different vowel spectra without a recording. These are synthetic sounds, not four sampled singers or a child voice. In a Voice Studio copy, use Choir tools to adjust staff mapping first.")
+                ToolTip.visible: hovered
+                onClicked: generatedChoirDialog.open()
+            }
+            Button {
+                visible: !notationView.voiceStudioCopy
+                text: root.generatedMapExpanded ? qsTrc("notationscene", "Use suggested staves")
+                      : qsTrc("notationscene", "Map choir staves…")
+                onClicked: {
+                    if (!root.generatedMapExpanded) {
+                        const parts = notationView.voiceStudioSuggestedStaves()
+                        const role = name => parts.find(part => part.name === name)
+                        const s = role("S"), a = role("A"), t = role("T"), b = role("B")
+                        genS.checked = !!s; genA.checked = !!a; genT.checked = !!t; genB.checked = !!b
+                        if (s) genSStaff.value = s.staff + 1
+                        if (a) genAStaff.value = a.staff + 1
+                        if (t) genTStaff.value = t.staff + 1
+                        if (b) genBStaff.value = b.staff + 1
+                    }
+                    root.generatedMapExpanded = !root.generatedMapExpanded
+                }
+            }
+            Label {
+                text: qsTrc("notationscene", "No recording required; score pitch stays unchanged.")
+                elide: Text.ElideRight
+                Layout.maximumWidth: 350
+            }
+            Label {
+                id: generatedChoirError
+                text: ""
+                visible: text.length > 0
+                color: "#b52d2d"
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                ToolTip.text: text
+                ToolTip.visible: generatedErrorHover.containsMouse
+                MouseArea { id: generatedErrorHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            }
+        }
+
+        ScrollView {
+            visible: root.generatedMapExpanded && !notationView.voiceStudioCopy
+            Layout.fillWidth: true
+            Layout.preferredHeight: 55
+            RowLayout {
+                spacing: 8
+                Label { text: qsTrc("notationscene", "Choose written singer staves (not instruments):") }
+                CheckBox { id: genS; text: "S" }
+                SpinBox { id: genSStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: 1 }
+                Label { text: notationView.voiceStudioStaffName(genSStaff.value) }
+                CheckBox { id: genA; text: "A" }
+                SpinBox { id: genAStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: Math.min(2, to) }
+                Label { text: notationView.voiceStudioStaffName(genAStaff.value) }
+                CheckBox { id: genT; text: "T" }
+                SpinBox { id: genTStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: Math.min(3, to) }
+                Label { text: notationView.voiceStudioStaffName(genTStaff.value) }
+                CheckBox { id: genB; text: "B" }
+                SpinBox { id: genBStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: Math.min(4, to) }
+                Label { text: notationView.voiceStudioStaffName(genBStaff.value) }
             }
         }
 
@@ -462,6 +552,7 @@ FocusScope {
             function onVoiceStudioChanged() {
                 if (!notationView.voiceStudioCopy) {
                     root.mappingInitializedPath = ""
+                    root.generatedMapExpanded = false
                     return
                 }
                 const saved = notationView.voiceStudioArrangement()
@@ -526,6 +617,17 @@ FocusScope {
         }
 
         FileDialog {
+            id: generatedChoirDialog
+            fileMode: FileDialog.SaveFile
+            title: qsTrc("notationscene", "Export notation-driven synthetic choir WAV")
+            nameFilters: ["WAV audio (*.wav)"]
+            onAccepted: generatedChoirError.text = notationView.exportVoiceStudioAudio(
+                            selectedFile,
+                            root.generatedStaves(),
+                            0, true, false, true)
+        }
+
+        FileDialog {
             id: voiceExportDialog
             property bool mp3: false
             fileMode: FileDialog.SaveFile
@@ -534,7 +636,7 @@ FocusScope {
             nameFilters: mp3 ? ["MP3 audio (*.mp3)"] : ["WAV audio (*.wav)"]
             onAccepted: voiceStudioError.text = notationView.exportVoiceStudioAudio(
                             selectedFile, root.includedVoiceStaves(), arrangementShift.value,
-                            followWrittenDynamics.checked, mp3)
+                            followWrittenDynamics.checked, mp3, false)
         }
         FileDialog {
             id: voicePreviewDialog

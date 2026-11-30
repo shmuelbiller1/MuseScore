@@ -46,6 +46,7 @@
 #include "voicestudiostaffmap.h"
 #include "voicestudiotempo.h"
 #include "voicestudiomp3.h"
+#include "voicestudiovowel.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -1298,12 +1299,12 @@ QString NotationPaintView::exportSelectedVoicePreview(const QUrl& destination, b
     return writeVoiceExport(destination, samples, m_processingRate, studioProjectSession()->project()->path());
 }
 
-QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const QVariantList& staves, int transpose,
-                                                  bool followDynamics, bool mp3)
+QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, int transpose, bool followDynamics,
+                                                  bool generated, int limitSeconds, std::vector<float>& output, int& outputRate)
 {
-    if (!m_voiceStudioCopy || m_voiceSamples.empty() || !notation() || !studioProjectSession()->project()
+    if ((!generated && (!m_voiceStudioCopy || m_voiceSamples.empty())) || !notation() || !studioProjectSession()->project()
         || staves.isEmpty() || staves.size() > 4 || transpose < -24 || transpose > 24) {
-        return QStringLiteral("Import a voice and include one to four written choir parts; key shift is limited to ±24 semitones.");
+        return QStringLiteral("Choose one to four written singer staves with Map choir staves; recorded mode needs a tagged voice.");
     }
     auto* score = notation()->elements()->msScore();
     if (!score) {
@@ -1333,14 +1334,16 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
     const auto project = studioProjectSession()->project();
     QJsonObject root = QJsonDocument::fromJson(project->voiceStudioSession()).object();
     const QJsonArray clips = root.value("clips").toArray();
-    if (clips.isEmpty()) {
+    if (!generated && clips.isEmpty()) {
         return QStringLiteral("Tag a voiced source slice on at least one written note first.");
     }
     const auto& timeline = score->tempoTimeline(true);
     const voice::StaffDynamics dynamics = followDynamics ? voice::collectPlaybackDynamics(score, passages) : voice::StaffDynamics();
-    const int maxFrames = 240 * m_processingRate;
+    const int rate = generated ? 24000 : m_processingRate;
+    const int maxFrames = (limitSeconds > 0 ? limitSeconds : 240) * rate;
     std::vector<float> mix;
     std::map<std::pair<int, int>, voice::SourcePlan> preparedSlices;
+    std::map<std::pair<int, int>, std::vector<float> > vowelTables;
     int rendered = 0;
     for (const engraving::RepeatSegment* passage : passages) {
         for (const engraving::Measure* measure : passage->measureList()) {
@@ -1364,23 +1367,28 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
                                 }
                                 continue;
                             }
-                            const QJsonObject clip = voice::clipForWrittenNote(clips, tick, track, int(noteIndex));
-                            const int begin = int(qint64(clip.value("sourceStartMs").toInt()) * m_processingRate / 1000);
-                            const int end = int(qint64(clip.value("sourceEndMs").toInt()) * m_processingRate / 1000);
-                            const int offset = clip.value("scoreOffsetTicks").toInt();
-                            const double stretch = clip.value("stretch").toDouble(1);
-                            const int basePitch = clip.value("outputPitch").toInt(note->pitch());
-                            const int target = basePitch + transpose;
-                            if (begin < 0 || end > int(m_voiceSamples.size()) || end - begin < m_processingRate * 0.075
-                                || offset < -9600 || offset > 9600 || stretch < 0.4 || stretch > 2.5
-                                || target < 0 || target > 127) {
-                                return QStringLiteral("A note has an invalid source slice, offset, stretch, or output pitch.");
+                            const QJsonObject clip = generated ? QJsonObject() : voice::clipForWrittenNote(clips, tick, track,
+                                                                                                           int(noteIndex));
+                            const int begin = int(qint64(clip.value("sourceStartMs").toInt()) * rate / 1000);
+                            const int end = int(qint64(clip.value("sourceEndMs").toInt()) * rate / 1000);
+                            const int offset = generated ? 0 : clip.value("scoreOffsetTicks").toInt();
+                            const double stretch = generated ? 1.0 : clip.value("stretch").toDouble(1);
+                            // Generated vowels NEVER transpose the score or use a clip's pitch override.
+                            const int target = generated ? note->pitch() : clip.value("outputPitch").toInt(note->pitch()) + transpose;
+                            const double hz = 440.0 * std::pow(2.0, (target - 69) / 12.0);
+                            if ((!generated && (begin < 0 || end > int(m_voiceSamples.size()) || end - begin < rate * 0.075
+                                                || offset < -9600 || offset > 9600 || stretch < 0.4 || stretch > 2.5))
+                                || target < 0 || target > 127 || hz < 50 || hz > 1400) {
+                                return QStringLiteral("A note has an invalid source slice, offset, duration, or unsupported sounding pitch.");
                             }
                             const int playbackTick = passage->utick + tick - passage->tick;
                             if (voice::clipStartsBeforePlayback(playbackTick, offset)) {
                                 return QStringLiteral("A clip begins before the score starts; reduce its negative offset.");
                             }
                             const double startSeconds = timeline.utick2utime(playbackTick + offset);
+                            if (limitSeconds > 0 && std::isfinite(startSeconds) && startSeconds >= limitSeconds) {
+                                continue; // Long scores may still preview their opening passage.
+                            }
                             int endTick = tick + chord->actualTicks().ticks();
                             const engraving::Note* tied = note;
                             for (int ties = 0; ties < 64 && tied->tieFor() && tied->tieFor()->endNote(); ++ties) {
@@ -1399,41 +1407,56 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
                             if (startSeconds > 240 || noteSeconds * stretch > 240) {
                                 return QStringLiteral("A written note or clip exceeds the four-minute render limit.");
                             }
-                            const int start = int(std::round(startSeconds * m_processingRate));
-                            const int frames = int(std::round(noteSeconds * stretch * m_processingRate));
-                            if (start < 0 || frames <= 0 || start > maxFrames || frames > maxFrames - start) {
+                            const int start = int(std::round(startSeconds * rate));
+                            const int frames = int(std::round(noteSeconds * stretch * rate));
+                            if (limitSeconds > 0 && start >= maxFrames) {
+                                continue; // Audition only the opening seconds, including repeated passages.
+                            }
+                            if (start < 0 || frames <= 0 || (limitSeconds == 0 && (start > maxFrames || frames > maxFrames - start))) {
                                 return QStringLiteral("A clip would exceed the four-minute render limit; move or shorten it.");
                             }
+                            const int outputFrames = limitSeconds > 0 ? std::min(frames, maxFrames - start) : frames;
                             if (++rendered > 8000) {
                                 return QStringLiteral("Too many notes for a single render; export a smaller score.");
                             }
-                            std::vector<float> voiced;
-                            try {
-                                const auto key = std::make_pair(begin, end);
-                                auto it = preparedSlices.find(key);
-                                if (it == preparedSlices.end()) {
-                                    it = preparedSlices.emplace(key, voice::prepare(m_voiceSamples, m_processingRate, begin, end)).first;
-                                }
-                                voiced = voice::synthesize(m_voiceSamples, m_processingRate, it->second,
-                                                           440.0 * std::pow(2.0, (target - 69) / 12.0), frames);
-                            } catch (const std::exception& e) {
-                                return QStringLiteral("Written note %1: %2").arg(rendered).arg(QString::fromUtf8(e.what()));
-                            }
-                            if (mix.size() < size_t(start + frames)) {
-                                mix.resize(start + frames, 0);
-                            }
-                            // Only spectral balance varies by role. This filter
-                            // does not shift note periods or change score pitch.
                             const QString role = roles.value(staff);
+                            std::vector<float> voiced;
+                            if (generated) {
+                                const int roleIndex = role == "S" ? 0 : role == "A" ? 1 : role == "T" ? 2 : 3;
+                                const auto key = std::make_pair(roleIndex, target);
+                                auto it = vowelTables.find(key);
+                                if (it == vowelTables.end()) {
+                                    it = vowelTables.emplace(key, voice::vowelTable(voice::VowelRole(roleIndex), hz, rate)).first;
+                                }
+                                voiced = voice::synthesizeVowel(it->second, hz, rate, outputFrames);
+                            } else {
+                                try {
+                                    const auto key = std::make_pair(begin, end);
+                                    auto it = preparedSlices.find(key);
+                                    if (it == preparedSlices.end()) {
+                                        it = preparedSlices.emplace(key, voice::prepare(m_voiceSamples, rate, begin, end)).first;
+                                    }
+                                    voiced = voice::synthesize(m_voiceSamples, rate, it->second, hz, frames);
+                                } catch (const std::exception& e) {
+                                    return QStringLiteral("Written note %1: %2").arg(rendered).arg(QString::fromUtf8(e.what()));
+                                }
+                            }
+                            if (mix.size() < size_t(start + outputFrames)) {
+                                mix.resize(start + outputFrames, 0);
+                            }
                             const float warmth = role == "B" ? 0.8f : role == "A" ? 0.6f : role == "T" ? 0.5f : 0.3f;
                             const float brightness = role == "S" ? 0.75f : role == "T" ? 0.5f : 0.3f;
                             float low = 0;
                             const float gain = 0.7f * voice::writtenGainAt(dynamics, staff, playbackTick)
                                                / std::sqrt(float(staves.size()));
-                            for (int i = 0; i < frames; ++i) {
-                                low += 0.15f * (voiced[i] - low);
-                                const float shaped = voiced[i] * (0.75f + warmth * 0.1f)
-                                                     + low * warmth * 0.2f + (voiced[i] - low) * brightness * 0.2f;
+                            for (int i = 0; i < outputFrames; ++i) {
+                                float shaped = voiced[i];
+                                if (!generated) {
+                                    // Legacy recorded-source spectral balance; no pitch changes.
+                                    low += 0.15f * (voiced[i] - low);
+                                    shaped = voiced[i] * (0.75f + warmth * 0.1f)
+                                             + low * warmth * 0.2f + (voiced[i] - low) * brightness * 0.2f;
+                                }
                                 mix[start + i] += shaped * gain;
                             }
                         }
@@ -1445,11 +1468,27 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
     if (!rendered) {
         return QStringLiteral("The chosen staff subset contains no pitched written notes.");
     }
-    mix.resize(std::min(size_t(maxFrames), mix.size() + size_t(m_processingRate / 20)), 0);
-    const QString error = writeVoiceExport(destination, mix, m_processingRate, project->path(), mp3);
-    if (!error.isEmpty()) {
-        return error;
+    mix.resize(std::min(size_t(maxFrames), mix.size() + size_t(rate / 20)), 0);
+    output = std::move(mix);
+    outputRate = rate;
+    return {};
+}
+
+QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const QVariantList& staves, int transpose,
+                                                  bool followDynamics, bool mp3, bool generated)
+{
+    std::vector<float> mix;
+    int rate = 0;
+    const QString renderError = renderVoiceStudioAudio(staves, transpose, followDynamics, generated, 0, mix, rate);
+    if (!renderError.isEmpty()) {
+        return renderError;
     }
+    const auto project = studioProjectSession()->project();
+    const QString error = writeVoiceExport(destination, mix, rate, project->path(), mp3);
+    if (!error.isEmpty() || generated) {
+        return error; // A notation-only render must never modify the original score or the copy.
+    }
+    QJsonObject root = QJsonDocument::fromJson(project->voiceStudioSession()).object();
     root.insert("includedStaves", QJsonArray::fromVariantList(staves));
     root.insert("transposeSemitones", transpose);
     root.insert("followDynamics", followDynamics);
@@ -1459,6 +1498,51 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
     emit voiceStudioChanged();
     scheduleRedraw();
     return {};
+}
+
+QString NotationPaintView::auditionGeneratedChoir(const QVariantList& staves)
+{
+#ifdef Q_OS_WIN
+    if (voiceRecording()) {
+        return QStringLiteral("Stop recording before auditioning the generated choir.");
+    }
+    std::vector<float> mix;
+    int rate = 0;
+    const QString error = renderVoiceStudioAudio(staves, 0, true, true, 12, mix, rate);
+    if (!error.isEmpty()) {
+        return error;
+    }
+    closeVoicePlayback();
+    WAVEFORMATEX format {};
+    format.wFormatTag = WAVE_FORMAT_PCM;
+    format.nChannels = 1;
+    format.nSamplesPerSec = DWORD(rate);
+    format.wBitsPerSample = 16;
+    format.nBlockAlign = 2;
+    format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+    if (waveOutOpen(&m_voiceIO->output, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
+        return QStringLiteral("No usable Windows audio output device; export a WAV instead.");
+    }
+    m_voiceIO->playing = makeVoiceWav(mix, rate);
+    m_voiceIO->playbackHeader = {};
+    m_voiceIO->playbackHeader.lpData = m_voiceIO->playing.data() + 44;
+    m_voiceIO->playbackHeader.dwBufferLength = DWORD(m_voiceIO->playing.size() - 44);
+    const bool prepared = waveOutPrepareHeader(m_voiceIO->output, &m_voiceIO->playbackHeader, sizeof(WAVEHDR)) == MMSYSERR_NOERROR;
+    if (!prepared || waveOutWrite(m_voiceIO->output, &m_voiceIO->playbackHeader, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+        closeVoicePlayback();
+        return QStringLiteral("Could not play the generated choir; export a WAV instead.");
+    }
+    m_voiceIO->timer.start();
+    return {};
+#else
+    Q_UNUSED(staves)
+    return QStringLiteral("Native choir audition currently requires Windows; export the WAV instead.");
+#endif
+}
+
+void NotationPaintView::stopGeneratedChoir()
+{
+    closeVoicePlayback();
 }
 
 bool NotationPaintView::voiceRecording() const
