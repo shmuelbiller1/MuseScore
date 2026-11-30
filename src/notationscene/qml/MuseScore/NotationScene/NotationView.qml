@@ -99,6 +99,66 @@ FocusScope {
 
         SeparatorLine { visible: tabPanel.visible }
 
+        // This applies to ordinary editable scores, not just Voice Studio copies.
+        // Tempo texts are score-wide from their position until the next change.
+        RowLayout {
+            visible: !notationView.publishMode
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 10
+            Label {
+                text: notationView.selectedScoreTempo.bpm === undefined
+                      ? qsTrc("notationscene", "Select a tempo marking or note to see its playback BPM")
+                      : notationView.selectedScoreTempo.marking
+                        ? qsTrc("notationscene", "%1 → %2 BPM%3")
+                          .arg(notationView.selectedScoreTempo.marking)
+                          .arg(Number(notationView.selectedScoreTempo.bpm).toFixed(1))
+                          .arg(notationView.selectedScoreTempo.playbackOff
+                               ? qsTrc("notationscene", " (marking playback off)") : "")
+                        : qsTrc("notationscene", "At selection: %1 BPM")
+                          .arg(Number(notationView.selectedScoreTempo.bpm).toFixed(1))
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                ToolTip.text: qsTrc("notationscene", "A tempo marking applies to all staves until the next change. Ambiguous words have no fixed BPM; set the factor for this passage.")
+                ToolTip.visible: tempoLabelHover.containsMouse
+                MouseArea { id: tempoLabelHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            }
+            Label {
+                visible: tempoRatio.visible
+                text: qsTrc("notationscene", "Use previous tempo at")
+            }
+            SpinBox {
+                id: tempoRatio
+                visible: !notationView.readOnly && notationView.selectedScoreTempo.relative === true
+                from: 25
+                to: 400
+                value: 100
+                editable: true
+            }
+            Label { visible: tempoRatio.visible; text: "%" }
+            Button {
+                visible: tempoRatio.visible
+                text: qsTrc("notationscene", "Apply tempo")
+                onClicked: tempoError.text = notationView.setSelectedRelativeTempoPercent(tempoRatio.value)
+            }
+            Button {
+                text: qsTrc("notationscene", "Tempo and BPM…")
+                onClicked: {
+                    tempoReportText.text = notationView.scoreTempoChangeReport()
+                    tempoReportDialog.open()
+                }
+            }
+            Label {
+                id: tempoError
+                visible: text.length > 0
+                text: ""
+                color: "#b52d2d"
+                elide: Text.ElideRight
+                Layout.maximumWidth: 230
+            }
+        }
+
         // The native notation remains editable; this strip is only present
         // when the active score contains a Voice Studio session marker.
         RowLayout {
@@ -394,6 +454,11 @@ FocusScope {
 
         Connections {
             target: notationView
+            function onScoreTempoChanged() {
+                const info = notationView.selectedScoreTempo
+                tempoRatio.value = info.percent ?? 100
+                tempoError.text = ""
+            }
             function onVoiceStudioChanged() {
                 if (!notationView.voiceStudioCopy) {
                     root.mappingInitializedPath = ""

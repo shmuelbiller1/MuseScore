@@ -101,7 +101,8 @@ static const std::vector<CommandInfo> s_commandInfos = {
     CommandInfo(
         APP_CREATE_EDITABLE_SCORE_COPY_COMMAND,
         TranslatableString("action", "Create Voice Studio copy (recorded voice)…"),
-        TranslatableString("action", "Make an editable score copy for WAV import or microphone recording. This does not generate singers from notation alone."),
+        TranslatableString("action",
+                           "Make an editable score copy for WAV import or microphone recording. This does not generate singers from notation alone."),
         InputSchema(),
         Decoration(),
         Availability::Internal

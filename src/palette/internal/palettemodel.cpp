@@ -77,6 +77,12 @@ QStringList historicalAliases(const PaletteCell* cell)
         if (cell->name.compare(QStringLiteral("Molto rit."), Qt::CaseInsensitive) == 0) {
             return { QStringLiteral("molto ritardando"), QStringLiteral("molto ritard.") };
         }
+        if (cell->name.compare(QStringLiteral("Rit. di molto"), Qt::CaseInsensitive) == 0) {
+            return { QStringLiteral("ritardando di molto") };
+        }
+        if (cell->name.compare(QStringLiteral("Accel. di molto"), Qt::CaseInsensitive) == 0) {
+            return { QStringLiteral("accelerando di molto") };
+        }
         switch (toGradualTempoChange(cell->element.get())->tempoChangeType()) {
         case GradualTempoChangeType::Accelerando:
             return { QStringLiteral("accelerando"), QStringLiteral("accel."), QStringLiteral("acc."),
@@ -214,7 +220,7 @@ QString markingPlaybackHelp(const PaletteCell* cell)
         }
         if (tempo->isRelative()) {
             return muse::qtrc("palette",
-                              "Playback: functional immediate relative tempo. The initial percentage is adjustable in Properties; it is not a universal interpretation.");
+                              "Playback: relative tempo applied once to the following passage. A 100% factor leaves the pace unchanged until you choose a value in the score tempo strip or Properties; the wording has no universal BPM.");
         }
         return muse::qtrc("palette",
                           "Playback: functional absolute tempo change. Named tempo presets have editable BPM, not a universal historical value.");

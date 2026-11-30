@@ -22,7 +22,7 @@
 using namespace mu::appshell;
 
 VoiceStudioGuideModel::VoiceStudioGuideModel(QObject* parent)
-    : QObject(parent)
+    : QObject(parent), muse::Contextable(muse::iocCtxForQmlObject(this))
 {
 }
 

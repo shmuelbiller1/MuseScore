@@ -41,6 +41,7 @@ class NotationPaintView : public AbstractNotationPaintView
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(QVariantMap selectedScoreTempo READ selectedScoreTempo NOTIFY scoreTempoChanged)
     Q_PROPERTY(bool voiceStudioCopy READ voiceStudioCopy NOTIFY voiceStudioChanged)
     Q_PROPERTY(QString voiceStudioCopyPath READ voiceStudioCopyPath NOTIFY voiceStudioChanged)
     Q_PROPERTY(bool voiceStudioHasAudio READ voiceStudioHasAudio NOTIFY voiceStudioChanged)
@@ -59,6 +60,9 @@ public:
     bool voiceStudioMp3Available() const;
     int voiceStudioAudioLengthMs() const;
     int voiceStudioStaffCount() const;
+    QVariantMap selectedScoreTempo() const;
+    Q_INVOKABLE QString scoreTempoChangeReport() const;
+    Q_INVOKABLE QString setSelectedRelativeTempoPercent(int percent);
     Q_INVOKABLE QVariantList voiceStudioSuggestedStaves() const;
     Q_INVOKABLE QString voiceStudioStaffName(int staffNumber) const;
     Q_INVOKABLE int voiceStudioMeasureCount() const;
@@ -87,6 +91,7 @@ public:
     Q_INVOKABLE QString saveVoiceStudioArrangement(const QVariantList& staves, int transpose, bool followDynamics);
 
 signals:
+    void scoreTempoChanged();
     void voiceStudioChanged();
     void voiceStudioSelectionChanged();
     void voiceRecordingChanged();
