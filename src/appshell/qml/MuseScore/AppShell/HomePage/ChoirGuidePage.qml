@@ -79,7 +79,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "Search the Tempo palette for con moto, di moto, meno mosso and poco rit.; search Dynamics for p, f and norm. to return to ordinary loudness. Place an immediate tempo marking only where the pace changes: it applies to the score until the next change, not once per line. Select a relative marking in Score to choose its percentage of the previous tempo; the strip shows the resulting BPM, and Tempo and BPM… lists the score's tempo points. Degree words such as di molto qualify an instruction: use a combined gradual marking or set its Properties, not a standalone speed change. Preserve unusual original text. A tempo word alone never establishes a universal BPM.")
+                text: qsTrc("appshell", "Search the Tempo palette for con moto, di moto, meno mosso and poco rit.; search Dynamics for p, f and norm. to return to ordinary loudness. Place an immediate tempo marking only where the pace changes: it applies to the score until the next change, not once per line. Select a relative marking in Score to choose its percentage of the previous tempo; the strip shows the resulting BPM, and Tempo and BPM… lists the score’s tempo points. Degree words such as di molto qualify an instruction: use a combined gradual marking or set its Properties, not a standalone speed change. Preserve unusual original text. A tempo word alone never establishes a universal BPM.")
                 wrapMode: Text.WordWrap
             }
             Label {

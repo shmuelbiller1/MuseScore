@@ -115,7 +115,7 @@ FocusScope {
                           .arg(notationView.selectedScoreTempo.marking)
                           .arg(Number(notationView.selectedScoreTempo.bpm).toFixed(1))
                           .arg(notationView.selectedScoreTempo.playbackOff
-                               ? qsTrc("notationscene", " (marking playback off)") : "")
+                               ? " (" + qsTrc("notationscene", "marking playback off") + ")" : "")
                         : qsTrc("notationscene", "At selection: %1 BPM")
                           .arg(Number(notationView.selectedScoreTempo.bpm).toFixed(1))
                 Layout.fillWidth: true
