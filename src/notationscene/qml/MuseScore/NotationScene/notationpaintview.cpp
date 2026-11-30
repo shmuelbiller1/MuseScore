@@ -983,7 +983,8 @@ void NotationPaintView::paintVoiceProblems(QPainter* painter)
         // Before the user saves an arrangement, outline only recognisable
         // written choir staves. Staff zero may be an unrelated instrument.
         for (const QVariant& part : voiceStudioSuggestedStaves()) {
-            const int staff = part.toMap().value("staff").toInt(-1);
+            const QVariantMap mapping = part.toMap();
+            const int staff = mapping.contains("staff") ? mapping.value("staff").toInt() : -1;
             if (staff >= 0 && staff < int(score->nstaves())) {
                 staves.insert(staff);
             }
