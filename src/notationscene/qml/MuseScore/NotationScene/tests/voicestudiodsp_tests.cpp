@@ -58,7 +58,9 @@ TEST(VoiceStudioDsp, NotationOnlyVowelsUseWrittenFundamentalWithDistinctRoleSpec
         EXPECT_EQ(soprano.back(), 0);
     }
     EXPECT_TRUE(synthesizeVowel({}, 220, rate, 100).empty());
-    EXPECT_TRUE(vowelTable(VowelRole::Bass, 30, rate) == std::vector<float>(2048, 0));
+    EXPECT_TRUE(vowelTable(VowelRole::Bass, 20, rate) == std::vector<float>(2048, 0));
+    const auto deepBass = vowelTable(VowelRole::Bass, 40, rate);
+    EXPECT_GT(*std::max_element(deepBass.begin(), deepBass.end()), 0);
 }
 
 TEST(VoiceStudioDsp, PreservesRequestedPitchAndOutputDuration)
