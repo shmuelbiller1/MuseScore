@@ -1,0 +1,22 @@
+# Score editor and Voice Studio: where to start
+
+The complete current requirements are in [ACTIVE_SCOPE.md](ACTIVE_SCOPE.md). This short guide separates *writing music* from *processing a recording*; the user needs both, but neither should be presented as a replacement for the other.
+
+## Write and inspect the old score
+
+1. Open a local `.mscz` or compatible MusicXML using **Home → Choir guide → Open a score or copy…** (in a new build), or MuseScore's existing **File → Open…**. To start from scratch, use **New score** and normal note input. The musician is ready to type the old notes; OCR is **not** required and not part of this phase.
+2. Use **File → Save as…** under a new name before changing an original. In the Score page, use note duration buttons and **Palettes** for notes, rests, tempo, dynamics, repeats and text. Search the historical wording, including `con moto`, `meno mosso`, `poco rit.`, `con forza`, `norm.`, `di molto` and their documented alternatives. Click the desired note/rest and apply a functional marking. If text is only a modifier or an editorial note, keep it visible but do not falsely claim it changes playback by itself.
+3. Use Properties to inspect and edit the marking's actual numerical ratio, tempo or velocity where available. A score-derived BPM report exists in the experimental Voice Studio UI, but an always-available in-score inspector that shows every marking's effective playback status is still missing; do not call the guide itself that inspector.
+
+## If you want to process your own recording in the native score
+
+1. Save a **local, clean `.mscz`** first. In a new build click **Home → Choir guide → Create editable Voice Studio copy…**, or select **File → Create Voice Studio copy (recorded voice)…**. The same action remains under **File → Save other**. This special command creates and opens a separate `.mscz` with an embedded Voice Studio session marker; ordinary **Save a copy** only copies a score. If an existing score already shows **Voice Studio copy:** directly below its tab, open it directly and skip making another copy.
+2. In the initialized copy, **Import voice WAV…** takes a local uncompressed PCM16 WAV, or **Record voice** captures a microphone on Windows. These controls appear even before audio is imported. Select a written note, enter source start/end times and **Tag selected note**. Use the written range or exact note selection controls to work across a staff and across pages. Tagging/movement/stretch previews still need actual native pointer testing; they should not be assumed finished from green CI.
+3. Open **Choir tools: staves, notes, export…** in the compact score strip. New code suggests only unambiguous written S/A/T/B staff names and shows each staff name beside its number; it does not silently select instruments 1–4. Confirm the mapping: for the supplied V10_2 `.mscz` it is **7, 8, 9, 10**. The recording is a sound source, but written notes, rhythms, rests and tempo remain authoritative. Current native rendering shares **one** source WAV across roles and changes only pitch/simple tone balance. It cannot be called four genuine singers, realistic Bass or authentic children's voices. Additional suitable, properly licensed sources and listening validation are needed. The browser sidecar has separate per-part recordings but is not the native score workspace.
+4. Save/reopen the copy; audition raw/processed slices, use the optional **Follow written dynamics** setting (add `p`, `f`, `norm.` to actual choir staves first), and export processed WAV/MP3 if that build supports MP3. The original `.mscz` stays separate. If the row does not appear after creating a copy, report it as a copy/session/UI defect rather than repeatedly making files.
+
+## What the earlier screenshot showed
+
+The score was visible, but not the **Voice Studio copy:** strip. Clicking Properties, the right-click menu or toolbar customizer does not turn on the separate recording workspace. A filename containing `- Voice Studio` does not establish that the embedded marker exists. A new build is required for changes made on this branch; the ordinary released MuseScore application does not gain them automatically.
+
+**Unverified gates:** launch and save/reopen in the current Windows portable build, microphone and speaker hardware, exact pointer/drag behavior, actual listening quality of four voices and score-to-audio comparison. Browser-sidecar unit tests and CI do not prove those gates.
