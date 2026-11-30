@@ -1210,10 +1210,10 @@ static QByteArray makeVoiceWav(const std::vector<float>& samples, int rate)
 }
 
 static QString writeVoiceExport(const QUrl& destination, const std::vector<float>& samples, int rate,
-                                const muse::io::path_t& scorePath, bool mp3Requested = false)
+                                const muse::io::path_t& scorePath, bool mp3Requested = false, int maxSeconds = 240)
 {
-    if (!destination.isLocalFile() || samples.empty() || rate < 8000 || samples.size() > size_t(rate) * 240) {
-        return QStringLiteral("Choose a local audio output and a nonempty render shorter than four minutes.");
+    if (!destination.isLocalFile() || samples.empty() || rate < 8000 || samples.size() > size_t(rate) * size_t(maxSeconds)) {
+        return QStringLiteral("Choose a local audio output and a nonempty render within the length limit.");
     }
     const QFileInfo target(destination.toLocalFile());
     const bool mp3 = target.suffix().compare("mp3", Qt::CaseInsensitive) == 0;
@@ -1340,7 +1340,8 @@ QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, in
     const auto& timeline = score->tempoTimeline(true);
     const voice::StaffDynamics dynamics = followDynamics ? voice::collectPlaybackDynamics(score, passages) : voice::StaffDynamics();
     const int rate = generated ? 24000 : m_processingRate;
-    const int maxFrames = (limitSeconds > 0 ? limitSeconds : 240) * rate;
+    const int maxDuration = generated ? 1200 : 240;
+    const int maxFrames = (limitSeconds > 0 ? limitSeconds : maxDuration) * rate;
     std::vector<float> mix;
     std::map<std::pair<int, int>, voice::SourcePlan> preparedSlices;
     std::map<std::pair<int, int>, std::vector<float> > vowelTables;
@@ -1378,7 +1379,7 @@ QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, in
                             const double hz = 440.0 * std::pow(2.0, (target - 69) / 12.0);
                             if ((!generated && (begin < 0 || end > int(m_voiceSamples.size()) || end - begin < rate * 0.075
                                                 || offset < -9600 || offset > 9600 || stretch < 0.4 || stretch > 2.5))
-                                || target < 0 || target > 127 || hz < 50 || hz > 1400) {
+                                || target < 0 || target > 127 || (generated && (hz < 30 || hz > 1400))) {
                                 return QStringLiteral("A note has an invalid source slice, offset, duration, or unsupported sounding pitch.");
                             }
                             const int playbackTick = passage->utick + tick - passage->tick;
@@ -1404,8 +1405,8 @@ QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, in
                                 || noteSeconds <= 0) {
                                 return QStringLiteral("A written note has invalid playback timing; check its tempo and clip offset.");
                             }
-                            if (startSeconds > 240 || noteSeconds * stretch > 240) {
-                                return QStringLiteral("A written note or clip exceeds the four-minute render limit.");
+                            if (startSeconds > maxDuration || noteSeconds * stretch > maxDuration) {
+                                return QStringLiteral("A written note or clip exceeds this renderer's duration limit.");
                             }
                             const int start = int(std::round(startSeconds * rate));
                             const int frames = int(std::round(noteSeconds * stretch * rate));
@@ -1413,7 +1414,7 @@ QString NotationPaintView::renderVoiceStudioAudio(const QVariantList& staves, in
                                 continue; // Audition only the opening seconds, including repeated passages.
                             }
                             if (start < 0 || frames <= 0 || (limitSeconds == 0 && (start > maxFrames || frames > maxFrames - start))) {
-                                return QStringLiteral("A clip would exceed the four-minute render limit; move or shorten it.");
+                                return QStringLiteral("A note exceeds this renderer's duration limit; export a shorter score.");
                             }
                             const int outputFrames = limitSeconds > 0 ? std::min(frames, maxFrames - start) : frames;
                             if (++rendered > 8000) {
@@ -1484,7 +1485,7 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
         return renderError;
     }
     const auto project = studioProjectSession()->project();
-    const QString error = writeVoiceExport(destination, mix, rate, project->path(), mp3);
+    const QString error = writeVoiceExport(destination, mix, rate, project->path(), mp3, generated ? 1200 : 240);
     if (!error.isEmpty() || generated) {
         return error; // A notation-only render must never modify the original score or the copy.
     }

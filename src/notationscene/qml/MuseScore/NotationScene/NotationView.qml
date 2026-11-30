@@ -189,7 +189,14 @@ FocusScope {
                 text: qsTrc("notationscene", "Export wordless SATB WAV (synthetic preview)…")
                 ToolTip.text: qsTrc("notationscene", "Uses written pitches and four different vowel spectra without a recording. These are synthetic sounds, not four sampled singers or a child voice. In a Voice Studio copy, use Choir tools to adjust staff mapping first.")
                 ToolTip.visible: hovered
-                onClicked: generatedChoirDialog.open()
+                onClicked: {
+                    if (root.generatedStaves().length === 0) {
+                        generatedChoirError.text = qsTrc("notationscene", "Map at least one written singer staff before exporting.")
+                        return
+                    }
+                    generatedChoirError.text = ""
+                    generatedChoirDialog.open()
+                }
             }
             Button {
                 visible: !notationView.voiceStudioCopy

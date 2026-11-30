@@ -39,7 +39,7 @@ inline std::vector<float> vowelTable(VowelRole role, double hz, int rate)
     const std::array<double, 3> widths { 160, 270, 380 };
     const auto& centers = formants[size_t(role)];
     std::vector<float> table(tableSize);
-    if (hz < 50 || hz > 1400 || rate < 8000) {
+    if (hz < 30 || hz > 1400 || rate < 8000) {
         return table;
     }
     const int partials = std::min(80, int(rate * 0.46 / hz));

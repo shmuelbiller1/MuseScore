@@ -101,7 +101,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "In that row, Import voice WAV… takes a local PCM16 recording, or Record voice uses the microphone on Windows. Select a written note, enter a source slice and tag it; audition the raw and processed versions. The written score supplies pitch, timing and independent SATB notes. A copied score does not need audio for its controls to appear, but processed export does need a tagged source.")
+                text: qsTrc("appshell", "In that row, Import voice WAV… takes a local PCM16 recording, or Record voice uses the microphone on Windows. Select a written note, enter a source slice and tag it; audition the raw and processed versions. The written score supplies pitch, timing and independent SATB notes. A copied score does not need audio for its controls to appear. Recorded-source export needs a tagged slice; the separate synthetic wordless choir preview does not.")
                 wrapMode: Text.WordWrap
             }
             Label {
