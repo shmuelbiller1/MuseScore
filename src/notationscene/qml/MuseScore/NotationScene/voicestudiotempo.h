@@ -89,7 +89,7 @@ inline QString tempoChangeReport(const engraving::Score* score)
     double previous = -1.0;
     int shown = 0;
     for (int tick : ticks) {
-        const double bpm = timeline.tempo(tick).toBPM().val;
+        const double bpm = timeline.tempo(tick).toBPM().val * timeline.tempoMultiplier().val;
         const auto found = labels.find(tick);
         const bool labelled = found != labels.end();
         if (!labelled && previous >= 0.0 && std::abs(bpm - previous) < 0.05) {

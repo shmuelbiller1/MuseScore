@@ -1532,6 +1532,8 @@ PalettePtr PaletteCreator::newTempoPalette(bool defaultPalette)
     // means Andante. In particular, confirm the unusual "Con mosso" spelling.
     static const char* contextualTempi[] = {
         QT_TRANSLATE_NOOP("palette", "Con moto"),
+        QT_TRANSLATE_NOOP("palette", "Di moto"),
+        QT_TRANSLATE_NOOP("palette", "De moto"),
         QT_TRANSLATE_NOOP("palette", "Con mosso"),
         QT_TRANSLATE_NOOP("palette", "Nicht sehr langsam"),
     };
@@ -1562,8 +1564,10 @@ PalettePtr PaletteCreator::newTempoPalette(bool defaultPalette)
     static const QualifiedGradualTempo qualifiedGradualTempi[] = {
         { QT_TRANSLATE_NOOP("palette", "Poco rit."), GradualTempoChangeType::Ritardando, 0.90 },
         { QT_TRANSLATE_NOOP("palette", "Molto rit."), GradualTempoChangeType::Ritardando, 0.60 },
+        { QT_TRANSLATE_NOOP("palette", "Rit. di molto"), GradualTempoChangeType::Ritardando, 0.60 },
         { QT_TRANSLATE_NOOP("palette", "Poco accel."), GradualTempoChangeType::Accelerando, 1.10 },
         { QT_TRANSLATE_NOOP("palette", "Molto accel."), GradualTempoChangeType::Accelerando, 1.40 },
+        { QT_TRANSLATE_NOOP("palette", "Accel. di molto"), GradualTempoChangeType::Accelerando, 1.40 },
     };
     for (const QualifiedGradualTempo& pattern : qualifiedGradualTempi) {
         auto item = makeElement<GradualTempoChange>(paletteScore());

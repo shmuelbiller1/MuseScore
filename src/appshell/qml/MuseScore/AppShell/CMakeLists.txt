@@ -42,6 +42,8 @@ qt_add_qml_module(appshell_qml
         mainwindowtitleprovider.h
         notationpagemodel.cpp
         notationpagemodel.h
+        voicestudioguidemodel.cpp
+        voicestudioguidemodel.h
         PublishPage/publishtoolbarmodel.cpp
         PublishPage/publishtoolbarmodel.h
         welcomedialogmodel.cpp
@@ -68,6 +70,7 @@ qt_add_qml_module(appshell_qml
         FirstLaunchSetup/PlaybackPage.qml
         FirstLaunchSetup/ThemesPage.qml
         FirstLaunchSetup/TutorialsPage.qml
+        HomePage/ChoirGuidePage.qml
         HomePage/HomeMenu.qml
         HomePage/HomePage.qml
         HomePage/PluginsPage.qml

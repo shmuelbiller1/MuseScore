@@ -44,6 +44,8 @@ FocusScope {
 
     property alias paintView: notationView
     property var selectedVoiceClip: ({})
+    property string mappingInitializedPath: ""
+    property bool voiceToolsExpanded: false
 
     function includedVoiceStaves() {
         let result = []
@@ -97,6 +99,66 @@ FocusScope {
 
         SeparatorLine { visible: tabPanel.visible }
 
+        // This applies to ordinary editable scores, not just Voice Studio copies.
+        // Tempo texts are score-wide from their position until the next change.
+        RowLayout {
+            visible: !notationView.publishMode
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 10
+            Label {
+                text: notationView.selectedScoreTempo.bpm === undefined
+                      ? qsTrc("notationscene", "Select a tempo marking or note to see its playback BPM")
+                      : notationView.selectedScoreTempo.marking
+                        ? qsTrc("notationscene", "%1 → %2 BPM%3")
+                          .arg(notationView.selectedScoreTempo.marking)
+                          .arg(Number(notationView.selectedScoreTempo.bpm).toFixed(1))
+                          .arg(notationView.selectedScoreTempo.playbackOff
+                               ? " (" + qsTrc("notationscene", "marking playback off") + ")" : "")
+                        : qsTrc("notationscene", "At selection: %1 BPM")
+                          .arg(Number(notationView.selectedScoreTempo.bpm).toFixed(1))
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                ToolTip.text: qsTrc("notationscene", "A tempo marking applies to all staves until the next change. Ambiguous words have no fixed BPM; set the factor for this passage.")
+                ToolTip.visible: tempoLabelHover.containsMouse
+                MouseArea { id: tempoLabelHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            }
+            Label {
+                visible: tempoRatio.visible
+                text: qsTrc("notationscene", "Use previous tempo at")
+            }
+            SpinBox {
+                id: tempoRatio
+                visible: !notationView.readOnly && notationView.selectedScoreTempo.relative === true
+                from: 25
+                to: 400
+                value: 100
+                editable: true
+            }
+            Label { visible: tempoRatio.visible; text: "%" }
+            Button {
+                visible: tempoRatio.visible
+                text: qsTrc("notationscene", "Apply tempo")
+                onClicked: tempoError.text = notationView.setSelectedRelativeTempoPercent(tempoRatio.value)
+            }
+            Button {
+                text: qsTrc("notationscene", "Tempo and BPM…")
+                onClicked: {
+                    tempoReportText.text = notationView.scoreTempoChangeReport()
+                    tempoReportDialog.open()
+                }
+            }
+            Label {
+                id: tempoError
+                visible: text.length > 0
+                text: ""
+                color: "#b52d2d"
+                elide: Text.ElideRight
+                Layout.maximumWidth: 230
+            }
+        }
+
         // The native notation remains editable; this strip is only present
         // when the active score contains a Voice Studio session marker.
         RowLayout {
@@ -129,7 +191,22 @@ FocusScope {
                       ? qsTrc("notationscene", "Waveform follows written notes")
                       : qsTrc("notationscene", "No recording imported")
             }
-            Label { text: qsTrc("notationscene", "Slice ms:") }
+            Button {
+                text: root.voiceToolsExpanded
+                      ? qsTrc("notationscene", "Hide choir tools")
+                      : qsTrc("notationscene", "Choir tools: staves, notes, export…")
+                onClicked: root.voiceToolsExpanded = !root.voiceToolsExpanded
+            }
+        }
+
+        RowLayout {
+            visible: notationView.voiceStudioCopy
+                     && (notationView.voiceStudioHasAudio || voiceStudioError.text.length > 0)
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
+            Label { text: qsTrc("notationscene", "Source slice (ms):") }
             SpinBox {
                 id: sourceStart
                 editable: true
@@ -159,7 +236,7 @@ FocusScope {
         }
 
         RowLayout {
-            visible: notationView.voiceStudioCopy
+            visible: notationView.voiceStudioCopy && root.voiceToolsExpanded
             Layout.fillWidth: true
             Layout.leftMargin: 12
             spacing: 8
@@ -190,20 +267,28 @@ FocusScope {
         }
 
         ScrollView {
-            visible: notationView.voiceStudioCopy
+            visible: notationView.voiceStudioCopy && root.voiceToolsExpanded
             Layout.fillWidth: true
             Layout.preferredHeight: 55
             RowLayout {
                 spacing: 8
                 Label { text: qsTrc("notationscene", "Written choir parts (staff number):") }
-                CheckBox { id: sopranoVoice; text: "S"; checked: true }
+                Label {
+                    visible: root.includedVoiceStaves().length === 0
+                    text: qsTrc("notationscene", "Choose the real choir staves, not the first four instruments.")
+                }
+                CheckBox { id: sopranoVoice; text: "S"; checked: false }
                 SpinBox { id: sopranoStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: 1 }
+                Label { text: notationView.voiceStudioStaffCount > 0 ? notationView.voiceStudioStaffName(sopranoStaff.value) : "" }
                 CheckBox { id: altoVoice; text: "A" }
                 SpinBox { id: altoStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: Math.min(2, to) }
+                Label { text: notationView.voiceStudioStaffCount > 0 ? notationView.voiceStudioStaffName(altoStaff.value) : "" }
                 CheckBox { id: tenorVoice; text: "T" }
                 SpinBox { id: tenorStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: Math.min(3, to) }
+                Label { text: notationView.voiceStudioStaffCount > 0 ? notationView.voiceStudioStaffName(tenorStaff.value) : "" }
                 CheckBox { id: bassVoice; text: "B" }
                 SpinBox { id: bassStaff; from: 1; to: Math.max(1, notationView.voiceStudioStaffCount); value: Math.min(4, to) }
+                Label { text: notationView.voiceStudioStaffCount > 0 ? notationView.voiceStudioStaffName(bassStaff.value) : "" }
                 Label { text: qsTrc("notationscene", "Arrangement semitones") }
                 SpinBox { id: arrangementShift; from: -24; to: 24; editable: true }
                 Label { text: qsTrc("notationscene", "A minor → G minor: −2") }
@@ -273,7 +358,7 @@ FocusScope {
         }
 
         Label {
-            visible: notationView.voiceStudioCopy
+            visible: notationView.voiceStudioCopy && root.voiceToolsExpanded
             Layout.fillWidth: true
             Layout.leftMargin: 12
             Layout.rightMargin: 12
@@ -282,7 +367,7 @@ FocusScope {
         }
 
         ScrollView {
-            visible: notationView.voiceStudioCopy
+            visible: notationView.voiceStudioCopy && root.voiceToolsExpanded
             Layout.fillWidth: true
             Layout.preferredHeight: 55
             RowLayout {
@@ -340,7 +425,7 @@ FocusScope {
         }
 
         ScrollView {
-            visible: notationView.voiceStudioCopy
+            visible: notationView.voiceStudioCopy && root.voiceToolsExpanded
             Layout.fillWidth: true
             Layout.preferredHeight: 55
             RowLayout {
@@ -369,10 +454,24 @@ FocusScope {
 
         Connections {
             target: notationView
+            function onScoreTempoChanged() {
+                const info = notationView.selectedScoreTempo
+                tempoRatio.value = info.percent ?? 100
+                tempoError.text = ""
+            }
             function onVoiceStudioChanged() {
+                if (!notationView.voiceStudioCopy) {
+                    root.mappingInitializedPath = ""
+                    return
+                }
                 const saved = notationView.voiceStudioArrangement()
-                const parts = saved.includedStaves
-                if (!parts || parts.length === 0) return
+                const hasSavedParts = saved.includedStaves && saved.includedStaves.length > 0
+                const copyPath = notationView.voiceStudioCopyPath
+                // An imported WAV or a redraw must not reset an unsaved manual
+                // staff choice. Only propose names once per newly opened copy.
+                if (!hasSavedParts && root.mappingInitializedPath === copyPath) return
+                root.mappingInitializedPath = copyPath
+                const parts = hasSavedParts ? saved.includedStaves : notationView.voiceStudioSuggestedStaves()
                 const role = name => parts.find(part => part.name === name)
                 const s = role("S"), a = role("A"), t = role("T"), b = role("B")
                 sopranoVoice.checked = !!s

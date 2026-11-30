@@ -65,6 +65,7 @@ DockPage {
 
         switch (name) {
         case "scores": root.central = scoresComp; break
+        case "choirGuide": root.central = choirGuideComp; break
         case "plugins": root.central = extensionsComp; break // backward compatibility
         case "extensions": root.central = extensionsComp; break
         case "musesounds": root.central = museSoundsComp; break
@@ -123,6 +124,12 @@ DockPage {
                 root.subSection = ""
             }
         }
+    }
+
+    Component {
+        id: choirGuideComp
+
+        ChoirGuidePage {}
     }
 
     Component {

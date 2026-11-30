@@ -25,6 +25,7 @@
 #include "notation/inotationviewstate.h"
 #include "notation/inotationelements.h"
 #include "notation/inotationinteraction.h"
+#include "notation/inotationundostack.h"
 #include "notation/inotationselection.h"
 #include "project/inotationproject.h"
 #include "engraving/dom/page.h"
@@ -36,11 +37,13 @@
 #include "engraving/dom/chord.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/score.h"
+#include "engraving/dom/staff.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/tempotimeline.h"
 #include "voicestudioclip.h"
 #include "voicestudiodsp.h"
 #include "voicestudiodynamics.h"
+#include "voicestudiostaffmap.h"
 #include "voicestudiotempo.h"
 #include "voicestudiomp3.h"
 
@@ -144,10 +147,15 @@ void NotationPaintView::onLoadNotation(INotationPtr notation)
     AbstractNotationPaintView::onLoadNotation(notation);
     m_voiceStudioProject = studioProjectSession()->project();
     if (m_voiceStudioProject) {
-        m_voiceStudioProject->needSaveChanged().onNotify(this, [this]() { refreshVoiceStudio(); });
+        m_voiceStudioProject->voiceStudioDataChanged().onNotify(this, [this]() { refreshVoiceStudio(); });
     }
     refreshVoiceStudio();
-    notation->interaction()->selectionChanged().onNotify(this, [this]() { emit voiceStudioSelectionChanged(); });
+    notation->interaction()->selectionChanged().onNotify(this, [this]() {
+        emit voiceStudioSelectionChanged();
+        emit scoreTempoChanged();
+    });
+    notation->undoStack()->stackChanged().onNotify(this, [this]() { emit scoreTempoChanged(); });
+    emit scoreTempoChanged();
 }
 
 void NotationPaintView::onUnloadNotation(INotationPtr notation)
@@ -157,11 +165,12 @@ void NotationPaintView::onUnloadNotation(INotationPtr notation)
     m_voiceStartStaff = -1;
     discardVoiceRecording();
     closeVoicePlayback();
+    notation->undoStack()->stackChanged().disconnect(this);
     AbstractNotationPaintView::onUnloadNotation(notation);
 
     notation->viewState()->matrixChanged().disconnect(this);
     if (m_voiceStudioProject) {
-        m_voiceStudioProject->needSaveChanged().disconnect(this);
+        m_voiceStudioProject->voiceStudioDataChanged().disconnect(this);
         m_voiceStudioProject.reset();
     }
     m_voiceStudioCopy = false;
@@ -169,6 +178,7 @@ void NotationPaintView::onUnloadNotation(INotationPtr notation)
     m_voicePeaks.clear();
     m_voiceSliceValid.clear();
     emit voiceStudioChanged();
+    emit scoreTempoChanged();
 }
 
 void NotationPaintView::initZoomAndPosition()
@@ -225,6 +235,90 @@ int NotationPaintView::voiceStudioAudioLengthMs() const
 int NotationPaintView::voiceStudioStaffCount() const
 {
     return notation() && notation()->elements()->msScore() ? int(notation()->elements()->msScore()->nstaves()) : 0;
+}
+
+QVariantMap NotationPaintView::selectedScoreTempo() const
+{
+    if (!notation() || !notation()->elements()->msScore()) {
+        return {};
+    }
+    const auto selection = notation()->interaction()->selection();
+    const engraving::EngravingItem* selected = selection->element();
+    int tick = -1;
+    if (selected) {
+        tick = selected->tick().ticks();
+    } else if (selection->isRange()) {
+        tick = selection->range()->startTick().ticks();
+    }
+    if (tick < 0) {
+        return {};
+    }
+    const engraving::Score* score = notation()->elements()->msScore();
+    QVariantMap result;
+    const auto& timeline = score->tempoTimeline(false);
+    result.insert("bpm", timeline.tempo(tick).toBPM().val * timeline.tempoMultiplier().val);
+    if (selected && selected->isTempoText()) {
+        const auto* tempo = engraving::toTempoText(selected);
+        result.insert("marking", tempo->plainText().toQString());
+        result.insert("relative", tempo->isRelative());
+        result.insert("percent", int(std::round(tempo->relativeValue() * 100)));
+        result.insert("playbackOff", !tempo->playTempoText());
+    }
+    return result;
+}
+
+QString NotationPaintView::scoreTempoChangeReport() const
+{
+    return voice::tempoChangeReport(notation() && notation()->elements()
+                                    ? notation()->elements()->msScore() : nullptr);
+}
+
+QString NotationPaintView::setSelectedRelativeTempoPercent(int percent)
+{
+    if (!notation() || !notation()->elements()->msScore() || percent < 25 || percent > 400) {
+        return QStringLiteral("Choose a relative tempo from 25% to 400%.");
+    }
+    auto* item = notation()->interaction()->selection()->element();
+    if (!item || !item->isTempoText() || !engraving::toTempoText(item)->isRelative()) {
+        return QStringLiteral("Select a relative tempo marking such as Con moto first.");
+    }
+    auto* tempo = engraving::toTempoText(item);
+    if (!tempo->playTempoText()) {
+        return QStringLiteral("Enable playback for this tempo marking in Properties first.");
+    }
+    if (std::abs(tempo->relativeValue() * 100 - percent) < 0.01) {
+        return {};
+    }
+    notation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Set relative tempo"));
+    item->undoChangeProperty(engraving::Pid::TEMPO_CHANGE_FACTOR, double(percent) / 100,
+                             engraving::PropertyFlags::NOSTYLE);
+    notation()->undoStack()->commitChanges();
+    emit scoreTempoChanged();
+    return {};
+}
+
+QVariantList NotationPaintView::voiceStudioSuggestedStaves() const
+{
+    if (!notation() || !notation()->elements()->msScore()) {
+        return {};
+    }
+    const engraving::Score* score = notation()->elements()->msScore();
+    QStringList names;
+    for (size_t index = 0; index < score->nstaves(); ++index) {
+        const engraving::Staff* staff = score->staff(index);
+        names.append(staff ? staff->partName().toQString() : QString());
+    }
+    return voice::suggestChoirStaves(names);
+}
+
+QString NotationPaintView::voiceStudioStaffName(int staffNumber) const
+{
+    if (!notation() || !notation()->elements()->msScore() || staffNumber < 1
+        || staffNumber > voiceStudioStaffCount()) {
+        return {};
+    }
+    const engraving::Staff* staff = notation()->elements()->msScore()->staff(size_t(staffNumber - 1));
+    return staff ? staff->partName().toQString() : QString();
 }
 
 int NotationPaintView::voiceStudioMeasureCount() const
@@ -953,8 +1047,16 @@ void NotationPaintView::paintVoiceProblems(QPainter* painter)
             staves.insert(staff);
         }
     }
-    if (included.isEmpty() && score->nstaves()) {
-        staves.insert(0); // The default S part before an arrangement is saved.
+    if (included.isEmpty()) {
+        // Before the user saves an arrangement, outline only recognisable
+        // written choir staves. Staff zero may be an unrelated instrument.
+        for (const QVariant& part : voiceStudioSuggestedStaves()) {
+            const QVariantMap mapping = part.toMap();
+            const int staff = mapping.contains("staff") ? mapping.value("staff").toInt() : -1;
+            if (staff >= 0 && staff < int(score->nstaves())) {
+                staves.insert(staff);
+            }
+        }
     }
     if (staves.isEmpty()) {
         return;
