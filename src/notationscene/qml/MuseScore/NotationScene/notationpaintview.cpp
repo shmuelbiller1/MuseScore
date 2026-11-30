@@ -245,7 +245,8 @@ QVariantList NotationPaintView::voiceStudioSuggestedStaves() const
 
 QString NotationPaintView::voiceStudioStaffName(int staffNumber) const
 {
-    if (!notation() || !notation()->elements()->msScore() || staffNumber < 1) {
+    if (!notation() || !notation()->elements()->msScore() || staffNumber < 1
+        || staffNumber > voiceStudioStaffCount()) {
         return {};
     }
     const engraving::Staff* staff = notation()->elements()->msScore()->staff(size_t(staffNumber - 1));
@@ -978,8 +979,15 @@ void NotationPaintView::paintVoiceProblems(QPainter* painter)
             staves.insert(staff);
         }
     }
-    if (included.isEmpty() && score->nstaves()) {
-        staves.insert(0); // The default S part before an arrangement is saved.
+    if (included.isEmpty()) {
+        // Before the user saves an arrangement, outline only recognisable
+        // written choir staves. Staff zero may be an unrelated instrument.
+        for (const QVariant& part : voiceStudioSuggestedStaves()) {
+            const int staff = part.toMap().value("staff").toInt(-1);
+            if (staff >= 0 && staff < int(score->nstaves())) {
+                staves.insert(staff);
+            }
+        }
     }
     if (staves.isEmpty()) {
         return;
