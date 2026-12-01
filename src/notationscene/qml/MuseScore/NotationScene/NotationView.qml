@@ -258,6 +258,10 @@ FocusScope {
                 }
             }
             Button {
+                text: qsTrc("notationscene", "Choir help…")
+                onClicked: choirHelpDialog.open()
+            }
+            Button {
                 visible: !notationView.voiceStudioCopy
                 text: root.generatedMapExpanded ? qsTrc("notationscene", "Use suggested staves")
                       : qsTrc("notationscene", "Map choir staves…")
@@ -651,6 +655,24 @@ FocusScope {
                 clipOffset.value = root.selectedVoiceClip.scoreOffsetTicks ?? 0
                 clipStretch.value = root.selectedVoiceClip.stretchPercent ?? 100
                 clipPitch.value = root.selectedVoiceClip.outputPitch ?? 60
+            }
+        }
+
+        Dialog {
+            id: choirHelpDialog
+            title: qsTrc("notationscene", "Hear and export the written choir")
+            modal: true
+            width: Math.min(root.width - 40, 690)
+            height: Math.min(root.height - 40, 430)
+            anchors.centerIn: Overlay.overlay
+            standardButtons: Dialog.Ok
+            ScrollView {
+                anchors.fill: parent
+                TextArea {
+                    readOnly: true
+                    wrapMode: TextEdit.Wrap
+                    text: qsTrc("notationscene", "1. Choose All selected S/A/T/B or one singer. Map the correct written singer staves, not the first four instruments. For the supplied Haneroth practical score use S=7, A=8, T=9 and B=10.\n\n2. First 12 seconds is a quick check; Whole choir prepares the full passage before playback. Hear choir only plays inside Windows without saving a WAV. Stop works after preparation.\n\n3. Export selected voices only as WAV saves the chosen singer parts without instruments. Export each singer separately by choosing Soprano only, Alto only, Tenor only or Bass only in turn. Ordinary Score Play uses different sounds and is not mixed into this WAV.\n\n4. To write words below notes, select a note and press Ctrl+L. Type one syllable, use hyphen for the next syllable, Space for a new word, or underscore to extend a syllable across notes. A word printed under a note is NOT spoken by this synthetic wordless choir.\n\nFor a fuller beginner walkthrough, open Home → Choir guide. These are synthetic vowel sounds, not four natural recorded singers.")
+                }
             }
         }
 
