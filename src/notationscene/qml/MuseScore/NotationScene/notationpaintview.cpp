@@ -1623,8 +1623,13 @@ bool NotationPaintView::queueVoicePlaybackChunk()
     header->lpData = m_voiceIO->playing.data() + m_voiceIO->playbackOffset;
     header->dwBufferLength = DWORD(std::min(qsizetype(m_voiceIO->playbackRate * 2 * 12),
                                             m_voiceIO->playing.size() - m_voiceIO->playbackOffset));
-    if (waveOutPrepareHeader(m_voiceIO->output, header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR
-        || waveOutWrite(m_voiceIO->output, header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+    if (waveOutPrepareHeader(m_voiceIO->output, header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+        *header = {};
+        return false;
+    }
+    if (waveOutWrite(m_voiceIO->output, header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+        waveOutUnprepareHeader(m_voiceIO->output, header, sizeof(WAVEHDR));
+        *header = {};
         return false;
     }
     m_voiceIO->playbackOffset += header->dwBufferLength;
