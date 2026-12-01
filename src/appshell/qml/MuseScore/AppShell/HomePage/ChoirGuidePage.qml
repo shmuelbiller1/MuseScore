@@ -101,7 +101,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "In that row, Import voice WAV… takes a local PCM16 recording, or Record voice uses the microphone on Windows. Select a written note, enter a source slice and tag it; audition the raw and processed versions. The written score supplies pitch, timing and independent SATB notes. A copied score does not need audio for its controls to appear, but processed export does need a tagged source.")
+                text: qsTrc("appshell", "In that row, Import voice WAV… takes a local PCM16 recording, or Record voice uses the microphone on Windows. Select a written note, enter a source slice and tag it; audition the raw and processed versions. The written score supplies pitch, timing and independent SATB notes. A copied score does not need audio for its controls to appear. Recorded-source export needs a tagged slice; the separate synthetic wordless choir preview does not.")
                 wrapMode: Text.WordWrap
             }
             Label {
@@ -114,7 +114,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "Confirm each choir staff number before exporting; the first four staves of an orchestral score may be instruments, not the choir. Choir parts can follow different written notes and rests, but the current native renderer uses one source recording for all four; simple tone filters do not create four convincing people or a natural child or Bass voice.")
+                text: qsTrc("appshell", "Confirm each choir staff number before exporting; the first four staves of an orchestral score may be instruments. On the normal Score page, Hear wordless choir previews the first twelve seconds on Windows, and Export wordless SATB WAV renders independent written parts without a recording. Use Map choir staves if names are not recognised. This is an experimental synthetic vowel preview, not sampled singers, a natural child voice, or a fix to the built-in Choir Aahs preset. The recorded-source renderer still reuses one recording with simple tone filters.")
                 wrapMode: Text.WordWrap
             }
             Label {
