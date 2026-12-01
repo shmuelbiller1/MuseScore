@@ -47,16 +47,22 @@ FocusScope {
     property string mappingInitializedPath: ""
     property bool voiceToolsExpanded: false
     property bool generatedMapExpanded: false
+    property bool choirPreparing: false
+    property var pendingChoirStaves: []
+    property bool pendingWholeChoir: false
 
     function generatedStaves() {
-        if (notationView.voiceStudioCopy) return includedVoiceStaves()
-        if (!generatedMapExpanded) return notationView.voiceStudioSuggestedStaves()
         let result = []
-        if (genS.checked) result.push({name: "S", staff: genSStaff.value - 1})
-        if (genA.checked) result.push({name: "A", staff: genAStaff.value - 1})
-        if (genT.checked) result.push({name: "T", staff: genTStaff.value - 1})
-        if (genB.checked) result.push({name: "B", staff: genBStaff.value - 1})
-        return result
+        if (notationView.voiceStudioCopy) result = includedVoiceStaves()
+        else if (!generatedMapExpanded) result = notationView.voiceStudioSuggestedStaves()
+        else {
+            if (genS.checked) result.push({name: "S", staff: genSStaff.value - 1})
+            if (genA.checked) result.push({name: "A", staff: genAStaff.value - 1})
+            if (genT.checked) result.push({name: "T", staff: genTStaff.value - 1})
+            if (genB.checked) result.push({name: "B", staff: genBStaff.value - 1})
+        }
+        const selectedRole = ["", "S", "A", "T", "B"][choirPart.currentIndex]
+        return selectedRole ? result.filter(part => part.name === selectedRole) : result
     }
 
     function includedVoiceStaves() {
@@ -95,6 +101,17 @@ FocusScope {
 
     Component.onCompleted: {
         notationView.load()
+    }
+
+    // Allow the busy message to paint before the synchronous native render.
+    // No audio is stored in the score and no file is needed for audition.
+    Timer {
+        id: choirRenderTimer
+        interval: 1
+        onTriggered: {
+            generatedChoirError.text = notationView.auditionGeneratedChoir(root.pendingChoirStaves, root.pendingWholeChoir)
+            root.choirPreparing = false
+        }
     }
 
     ColumnLayout {
@@ -177,21 +194,63 @@ FocusScope {
             Layout.leftMargin: 12
             Layout.rightMargin: 12
             spacing: 8
-            Button {
-                text: qsTrc("notationscene", "Hear wordless choir (first 12 seconds)")
-                onClicked: generatedChoirError.text = notationView.auditionGeneratedChoir(root.generatedStaves())
+            Label { text: qsTrc("notationscene", "Hear / export:") }
+            ComboBox {
+                id: choirPart
+                model: [qsTrc("notationscene", "All selected S/A/T/B"), qsTrc("notationscene", "Soprano only"),
+                        qsTrc("notationscene", "Alto only"), qsTrc("notationscene", "Tenor only"),
+                        qsTrc("notationscene", "Bass only")]
+                ToolTip.text: qsTrc("notationscene", "Hear or save the selected written voices only. The instruments are not included.")
+                ToolTip.visible: hovered
+            }
+            ComboBox {
+                id: choirLength
+                model: [qsTrc("notationscene", "First 12 seconds"), qsTrc("notationscene", "Whole choir (up to 20 minutes)")]
+                ToolTip.text: qsTrc("notationscene", "Whole choir may take time to prepare. Stop works after playback starts.")
+                ToolTip.visible: hovered
             }
             Button {
-                text: qsTrc("notationscene", "Stop choir preview")
+                text: qsTrc("notationscene", "Hear choir only")
+                enabled: !root.choirPreparing
+                onClicked: {
+                    const selected = root.generatedStaves()
+                    if (selected.length === 0) {
+                        generatedChoirError.text = qsTrc("notationscene", "Map the chosen singer staff before listening or exporting.")
+                        return
+                    }
+                    notationView.stopGeneratedChoir()
+                    root.pendingChoirStaves = selected
+                    root.pendingWholeChoir = choirLength.currentIndex === 1
+                    generatedChoirError.text = ""
+                    root.choirPreparing = true
+                    choirRenderTimer.start()
+                }
+            }
+            Button {
+                text: qsTrc("notationscene", "Stop choir")
+                enabled: !root.choirPreparing
                 onClicked: notationView.stopGeneratedChoir()
             }
+            Label {
+                visible: root.choirPreparing
+                text: qsTrc("notationscene", "Preparing choir audio locally…")
+            }
+        }
+
+        RowLayout {
+            visible: !notationView.publishMode && !notationView.readOnly
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
             Button {
-                text: qsTrc("notationscene", "Export wordless SATB WAV (synthetic preview)…")
-                ToolTip.text: qsTrc("notationscene", "Uses written pitches and four different vowel spectra without a recording. These are synthetic sounds, not four sampled singers or a child voice. In a Voice Studio copy, use Choir tools to adjust staff mapping first.")
+                text: qsTrc("notationscene", "Export selected voices only as WAV…")
+                enabled: !root.choirPreparing
+                ToolTip.text: qsTrc("notationscene", "Synthetic vowels from the chosen choir staves. No instruments or song accompaniment are mixed into this WAV; no recording is required.")
                 ToolTip.visible: hovered
                 onClicked: {
                     if (root.generatedStaves().length === 0) {
-                        generatedChoirError.text = qsTrc("notationscene", "Map at least one written singer staff before exporting.")
+                        generatedChoirError.text = qsTrc("notationscene", "Map the chosen singer staff before listening or exporting.")
                         return
                     }
                     generatedChoirError.text = ""
@@ -217,7 +276,7 @@ FocusScope {
                 }
             }
             Label {
-                text: qsTrc("notationscene", "No recording required; score pitch stays unchanged.")
+                text: qsTrc("notationscene", "No recording needed. Instruments stay in the score but not in this audio.")
                 elide: Text.ElideRight
                 Layout.maximumWidth: 350
             }
