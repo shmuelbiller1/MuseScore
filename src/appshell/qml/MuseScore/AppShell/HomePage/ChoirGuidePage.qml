@@ -100,7 +100,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "Important distinction: MuseScore Studio can sing English and Latin typed lyrics with the separately installed Cantai library from MuseHub. That is NOT this offline choir button or a bundled voice. Cantai may use remote processing and requires separate installation and purchase; check privacy before using a confidential score. This fork's synthetic choir sings wordless vowels even if you type words under the notes. Hebrew spelling or vowel marks are not a supported pronunciation engine here. A recording of someone singing the word is another separate source-audio workflow.")
+                text: qsTrc("appshell", "Important distinction: MuseScore Studio can sing English and Latin typed lyrics with the separately installed Cantai library from MuseHub. That is NOT this offline choir button or a bundled voice. Cantai may use remote processing and requires separate installation and purchase; check privacy before using a confidential score. The synthetic choir in this fork sings wordless vowels even if you type words under the notes. Hebrew spelling or vowel marks are not a supported pronunciation engine here. A recording of someone singing the word is another separate source-audio workflow.")
                 wrapMode: Text.WordWrap
             }
             Label {
