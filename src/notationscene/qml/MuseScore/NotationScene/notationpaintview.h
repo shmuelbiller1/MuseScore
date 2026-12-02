@@ -98,6 +98,7 @@ signals:
     void voiceStudioChanged();
     void voiceStudioSelectionChanged();
     void voiceRecordingChanged();
+    void voicePlaybackFailed(const QString& reason);
     void voiceRangeDragModeChanged();
 
 private:

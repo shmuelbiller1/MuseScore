@@ -135,8 +135,12 @@ NotationPaintView::NotationPaintView(QQuickItem* parent)
                 queued |= (header.dwFlags & WHDR_PREPARED) != 0;
                 freeHeader |= (header.dwFlags & WHDR_PREPARED) == 0;
             }
-            if (!queued || (freeHeader && m_voiceIO->playbackOffset < m_voiceIO->playing.size())) {
+            const bool truncated = freeHeader && m_voiceIO->playbackOffset < m_voiceIO->playing.size();
+            if (!queued || truncated) {
                 closeVoicePlayback();
+                if (truncated) {
+                    emit voicePlaybackFailed(QStringLiteral("Choir playback stopped early; export a WAV instead."));
+                }
             }
         } else if (m_voiceIO->output && (m_voiceIO->playbackHeader.dwFlags & WHDR_DONE)) {
             closeVoicePlayback();

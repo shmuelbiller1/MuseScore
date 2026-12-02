@@ -158,7 +158,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "In the copy, Import voice WAV… accepts local 16-bit PCM WAV, or Record voice captures a microphone on Windows. Select a written note; Source slice start/end are milliseconds in that audio. Tag selected note associates that segment with the note. Open Choir tools: staves, notes, export… to set the singer staves, clip offset, stretch and output pitch, audition one raw or processed note, and export the processed choir. These clip edits affect processed audio rather than rewriting the original written note. Save the copy if you want to reopen its tags and arrangement.")
+                text: qsTrc("appshell", "In the copy, Import voice WAV… accepts local 16-bit PCM WAV, or Record voice captures a microphone on Windows. Select a written note; Source slice start/end are milliseconds in that audio. Tag selected note associates that segment with the note. Open Choir tools: staves, notes, export… to set the singer staves, clip offset, stretch and output pitch. Press Apply clip edit after changing those fields, before using Hear processed or exporting the processed choir; otherwise the old settings are used. Hear raw lets you compare the unprocessed source. These clip edits affect processed audio rather than rewriting the original written note. Save the copy if you want to reopen its tags and arrangement.")
                 wrapMode: Text.WordWrap
             }
             Label {

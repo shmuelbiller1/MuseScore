@@ -614,6 +614,9 @@ FocusScope {
 
         Connections {
             target: notationView
+            function onVoicePlaybackFailed(reason) {
+                generatedChoirError.text = reason
+            }
             function onScoreTempoChanged() {
                 const info = notationView.selectedScoreTempo
                 tempoRatio.value = info.percent ?? 100
