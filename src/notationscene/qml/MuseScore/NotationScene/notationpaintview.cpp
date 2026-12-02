@@ -72,6 +72,7 @@
 #include <QStringList>
 #include <QtEndian>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -90,8 +91,11 @@ struct NotationPaintView::NativeVoiceIO
     WAVEHDR captureHeader {};
     QByteArray capture;
     HWAVEOUT output = nullptr;
-    WAVEHDR playbackHeader {};
+    WAVEHDR playbackHeader {}; // Short recorded-source note preview.
+    std::array<WAVEHDR, 2> choirHeaders {}; // Queue the next choir chunk before the current one ends.
     QByteArray playing;
+    qsizetype playbackOffset = 44; // PCM data after the WAV header; no temporary export file.
+    int playbackRate = 0;
     qint64 startedMs = 0;
     QTimer timer;
 #endif
@@ -115,7 +119,30 @@ NotationPaintView::NotationPaintView(QQuickItem* parent)
 #ifdef Q_OS_WIN
     m_voiceIO->timer.setInterval(200);
     connect(&m_voiceIO->timer, &QTimer::timeout, this, [this]() {
-        if (m_voiceIO->output && (m_voiceIO->playbackHeader.dwFlags & WHDR_DONE)) {
+        if (m_voiceIO->output && m_voiceIO->playbackRate > 0) {
+            for (WAVEHDR& header : m_voiceIO->choirHeaders) {
+                if (header.dwFlags & WHDR_DONE) {
+                    waveOutUnprepareHeader(m_voiceIO->output, &header, sizeof(WAVEHDR));
+                    header = {};
+                }
+            }
+            while (m_voiceIO->playbackOffset < m_voiceIO->playing.size() && queueVoicePlaybackChunk()) {
+                // Both headers can be queued; the Windows device joins them without polling gaps.
+            }
+            bool queued = false;
+            bool freeHeader = false;
+            for (const WAVEHDR& header : m_voiceIO->choirHeaders) {
+                queued |= (header.dwFlags & WHDR_PREPARED) != 0;
+                freeHeader |= (header.dwFlags & WHDR_PREPARED) == 0;
+            }
+            const bool truncated = freeHeader && m_voiceIO->playbackOffset < m_voiceIO->playing.size();
+            if (!queued || truncated) {
+                closeVoicePlayback();
+                if (truncated) {
+                    emit voicePlaybackFailed(QStringLiteral("Choir playback stopped early; export a WAV instead."));
+                }
+            }
+        } else if (m_voiceIO->output && (m_voiceIO->playbackHeader.dwFlags & WHDR_DONE)) {
             closeVoicePlayback();
         }
         if (voiceRecording() && QDateTime::currentMSecsSinceEpoch() - m_voiceIO->startedMs >= 240000) {
@@ -1506,7 +1533,7 @@ QString NotationPaintView::exportVoiceStudioAudio(const QUrl& destination, const
     return {};
 }
 
-QString NotationPaintView::auditionGeneratedChoir(const QVariantList& staves)
+QString NotationPaintView::auditionGeneratedChoir(const QVariantList& staves, bool wholeChoir)
 {
 #ifdef Q_OS_WIN
     if (voiceRecording()) {
@@ -1514,7 +1541,9 @@ QString NotationPaintView::auditionGeneratedChoir(const QVariantList& staves)
     }
     std::vector<float> mix;
     int rate = 0;
-    const QString error = renderVoiceStudioAudio(staves, 0, true, true, 12, mix, rate);
+    // Rendering is the same choir-only path as WAV export. A whole-score
+    // audition can take time to prepare; playback itself is queued in chunks.
+    const QString error = renderVoiceStudioAudio(staves, 0, true, true, wholeChoir ? 0 : 12, mix, rate);
     if (!error.isEmpty()) {
         return error;
     }
@@ -1530,11 +1559,9 @@ QString NotationPaintView::auditionGeneratedChoir(const QVariantList& staves)
         return QStringLiteral("No usable Windows audio output device; export a WAV instead.");
     }
     m_voiceIO->playing = makeVoiceWav(mix, rate);
-    m_voiceIO->playbackHeader = {};
-    m_voiceIO->playbackHeader.lpData = m_voiceIO->playing.data() + 44;
-    m_voiceIO->playbackHeader.dwBufferLength = DWORD(m_voiceIO->playing.size() - 44);
-    const bool prepared = waveOutPrepareHeader(m_voiceIO->output, &m_voiceIO->playbackHeader, sizeof(WAVEHDR)) == MMSYSERR_NOERROR;
-    if (!prepared || waveOutWrite(m_voiceIO->output, &m_voiceIO->playbackHeader, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+    m_voiceIO->playbackRate = rate;
+    m_voiceIO->playbackOffset = 44;
+    if (!queueVoicePlaybackChunk() || (m_voiceIO->playbackOffset < m_voiceIO->playing.size() && !queueVoicePlaybackChunk())) {
         closeVoicePlayback();
         return QStringLiteral("Could not play the generated choir; export a WAV instead.");
     }
@@ -1542,6 +1569,7 @@ QString NotationPaintView::auditionGeneratedChoir(const QVariantList& staves)
     return {};
 #else
     Q_UNUSED(staves)
+    Q_UNUSED(wholeChoir)
     return QStringLiteral("Native choir audition currently requires Windows; export the WAV instead.");
 #endif
 }
@@ -1579,6 +1607,42 @@ void NotationPaintView::discardVoiceRecording()
 #endif
 }
 
+bool NotationPaintView::queueVoicePlaybackChunk()
+{
+#ifdef Q_OS_WIN
+    if (!m_voiceIO->output || m_voiceIO->playbackRate <= 0 || m_voiceIO->playbackOffset >= m_voiceIO->playing.size()) {
+        return false;
+    }
+    WAVEHDR* header = nullptr;
+    for (WAVEHDR& slot : m_voiceIO->choirHeaders) {
+        if (!(slot.dwFlags & WHDR_PREPARED)) {
+            header = &slot;
+            break;
+        }
+    }
+    if (!header) {
+        return false; // Both chunks are already queued; try again when one finishes.
+    }
+    *header = {};
+    header->lpData = m_voiceIO->playing.data() + m_voiceIO->playbackOffset;
+    header->dwBufferLength = DWORD(std::min(qsizetype(m_voiceIO->playbackRate * 2 * 12),
+                                            m_voiceIO->playing.size() - m_voiceIO->playbackOffset));
+    if (waveOutPrepareHeader(m_voiceIO->output, header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+        *header = {};
+        return false;
+    }
+    if (waveOutWrite(m_voiceIO->output, header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+        waveOutUnprepareHeader(m_voiceIO->output, header, sizeof(WAVEHDR));
+        *header = {};
+        return false;
+    }
+    m_voiceIO->playbackOffset += header->dwBufferLength;
+    return true;
+#else
+    return false;
+#endif
+}
+
 void NotationPaintView::closeVoicePlayback()
 {
 #ifdef Q_OS_WIN
@@ -1586,9 +1650,20 @@ void NotationPaintView::closeVoicePlayback()
         return;
     }
     waveOutReset(m_voiceIO->output);
-    waveOutUnprepareHeader(m_voiceIO->output, &m_voiceIO->playbackHeader, sizeof(WAVEHDR));
+    if (m_voiceIO->playbackHeader.dwFlags & WHDR_PREPARED) {
+        waveOutUnprepareHeader(m_voiceIO->output, &m_voiceIO->playbackHeader, sizeof(WAVEHDR));
+    }
+    for (WAVEHDR& header : m_voiceIO->choirHeaders) {
+        if (header.dwFlags & WHDR_PREPARED) {
+            waveOutUnprepareHeader(m_voiceIO->output, &header, sizeof(WAVEHDR));
+        }
+        header = {};
+    }
     waveOutClose(m_voiceIO->output);
     m_voiceIO->output = nullptr;
+    m_voiceIO->playbackHeader = {};
+    m_voiceIO->playbackRate = 0;
+    m_voiceIO->playbackOffset = 44;
     m_voiceIO->playing.clear();
     if (!voiceRecording()) {
         m_voiceIO->timer.stop();
