@@ -100,7 +100,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTrc("appshell", "Important: typing a word under a note makes the word visible and aligned in the score; it does NOT make this synthetic choir pronounce it. The current choir audio sings wordless vowel sounds on the written pitches. In particular, Hebrew spelling or vowel marks are not an automatic pronunciation engine. A recording that actually speaks or sings the word is a different source-audio workflow.")
+                text: qsTrc("appshell", "Important distinction: MuseScore Studio can sing English and Latin typed lyrics with the separately installed Cantai library from MuseHub. That is NOT this offline choir button or a bundled voice. Cantai may use remote processing and requires separate installation and purchase; check privacy before using a confidential score. This fork's synthetic choir sings wordless vowels even if you type words under the notes. Hebrew spelling or vowel marks are not a supported pronunciation engine here. A recording of someone singing the word is another separate source-audio workflow.")
                 wrapMode: Text.WordWrap
             }
             Label {
